@@ -1,0 +1,7 @@
+import {readFileSync as read,writeFileSync,mkdirSync} from 'node:fs'
+const txt=file=>read(file,'utf8')
+let html=txt('index.html').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+txt('style.css')+'</style>')
+for(const src of ['scene.js','app.js'])html=html.replace('<script src="'+src+'"></script>',()=>'<script>'+txt(src)+'</script>')
+for(const src of ['assets/fox.png','assets/night.png','assets/turn.png'])html=html.replaceAll(src,()=>'data:image/png;base64,'+read(src).toString('base64'))
+mkdirSync('dist',{recursive:true})
+writeFileSync('dist/脑序-Mind-Flow.html',html)
