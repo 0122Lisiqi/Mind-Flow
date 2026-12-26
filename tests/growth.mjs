@@ -157,6 +157,70 @@ async function exercise(){
   all('.square').sort((a,b)=>b.textContent-a.textContent).forEach(b=>b.click())
   $('.gridPanel .primary').click()
   check(current===1&&!play.classList.contains('schulte')&&$('#play h2').textContent===names[1],'daily handoff')
+  // Verify recognition callbacks with a deterministic engine, without microphone access.
+  const sessions=[]
+  window.SpeechRecognition=class{
+   start(){sessions.push(this)}
+   abort(){this.aborted=true;this.onend()}
+   emit(text,index=0,final=true){
+    const results=Array(index+1)
+    results[index]=Object.assign([{transcript:text}],{isFinal:final})
+    this.onresult({resultIndex:index,results})
+   }
+  }
+  window.setInterval=f=>{tick=f}
+  const ink=()=>$('#word').textContent+$('#word').style.color
+  const correct=()=>inkNames[inkColors.findIndex(color=>{
+   const node=document.createElement('span')
+   node.style.color=color
+   return node.style.color===$('#word').style.color
+  })]
+  const count=data.history.length
+  setup()
+  $('.gridPanel .primary').click()
+  now+=5000;tick()
+  check($('progress').value===60&&!$('.inkPick'),'mic waiting')
+  sessions[0].onerror({error:'not-allowed'})
+  check($('#mic').textContent.includes('允许')&&sessions[0].aborted,'permission error')
+  $('#inkControls .soft').click()
+  const active=sessions[1]
+  active.onstart()
+  const original=ink()
+  active.emit('蓝色 红色')
+  active.emit(correct(),1,false)
+  check(ink()===original,'ambiguous response and interim ignored')
+  active.emit(correct()+'色。',1)
+  const q=ink()
+  active.emit(correct(),1)
+  check(q!==original&&ink()===q,'final result counted once')
+  now+=4000;active.onerror({error:'network'})
+  now+=20000;tick()
+  check($('progress').value===56&&$('#mic').textContent.includes('暂停'),'timer paused')
+  $('#inkControls .primary').click()
+  active.emit('蓝',2)
+  check(ink()===q&&all('.inkPick').length===8,'fallback and stale callback')
+  all('.inkPick').find(b=>b.textContent===correct()).click()
+  now+=56001
+  $('.inkPick').click();tick()
+  check(last().mode==='混合'&&last().metrics.score===2&&!last().metrics.errors&&data.history.length===count+1,'mixed result and deadline')
+  stroop(true)
+  sessions[2].onstart()
+  now+=60001;tick()
+  check(sessions[2].aborted&&last().mode==='语音'&&last().metrics.score===0,'stop recognition at end')
+  stroop(true)
+  sessions[3].onstart()
+  setup()
+  check(sessions[3].aborted&&data.history.length===count+2,'abort without scoring')
+  stroop(true)
+  sessions[4].onerror({error:'service-not-allowed'})
+  check($('#mic').textContent.includes('service-not-allowed'),'recognition service refused')
+  $('#inkControls .soft').click()
+  sessions[5].onstart()
+  sessions[5].onaudiostart()
+  sessions[5].onend()
+  check($('#mic').textContent.includes('已开始采音 · end'),'unexpected end after audio start')
+  cleanup()
+  window.setInterval=interval
   document.body.textContent='GROWTH_PASS'
  }catch(e){document.body.textContent='GROWTH_FAIL '+e.stack}
 }

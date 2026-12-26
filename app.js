@@ -430,11 +430,8 @@ function screen(markup=''){
 function setup(){
  cleanup();cleanup=()=>{}
  if(current===0)return gridSetup()
+ if(current===1)return stroopSetup()
  screen('<div class="crest">'+icon(current)+'</div><h2>'+names[current]+'</h2><p>'+rules[current]+'</p>')
- if(current===1){
- play.insertAdjacentHTML('beforeend','<p class="note">语音识别需要麦克风，浏览器可能将音频发送至在线识别服务。</p>')
- button('语音开始',()=>stroop(true),'primary');button('点击作答',()=>stroop(false));return
- }
  if(current===2){
  if(data.board)button('继续上次的数独',()=>sudoku(data.board),'primary')
  play.insertAdjacentHTML('beforeend','<p class="note">练习满 5 分钟或解出一局即可完成今日任务。</p>')
@@ -456,6 +453,7 @@ function finish(result,mode,metrics){
  if(before!=null&&next()==null)won=true
  save()
  if(current===0)return gridResult(record,previous)
+ if(current===1)return stroopResult(record,previous)
  screen('<div class="crest">'+icon(current)+'</div><h2>训练完成</h2><p>'+result+'</p>')
  play.append(comparison(record,previous))
  if(daily&&next()!=null)button('下一项 · '+names[next()],()=>{current=next();setup()},'primary')
@@ -477,9 +475,9 @@ function gridMode(){
 function gridHistory(mode){
  return data.history.filter(x=>x.i===0&&x.version===1&&x.mode===mode&&x.metrics)
 }
-function gridPanel(title){
+function trainingPanel(title){
  screen()
- play.className='schulte lounge'
+ play.className=(current===0?'schulte':'inkGame')+' lounge'
  const sky=$('.sky').cloneNode()
  sky.className='loungeSky'
  play.prepend(sky)
@@ -490,7 +488,7 @@ function gridPanel(title){
  return panel
 }
 function gridSetup(){
- const panel=gridPanel(names[0])
+ const panel=trainingPanel(names[0])
  const hint=document.createElement('small')
  const rule=document.createElement('p')
  rule.className='gridRule'
@@ -524,7 +522,7 @@ function gridSetup(){
  panel.append(hint)
 }
 function gridResult(record,previous){
- const panel=gridPanel('训练完成')
+ const panel=trainingPanel('训练完成')
  const {ms,errors}=record.metrics
  const attempts=gridHistory(record.mode),recent=attempts.slice(-5)
  const clean=attempts.filter(x=>!x.metrics.errors)
@@ -540,12 +538,15 @@ function gridResult(record,previous){
    <div>近 ${recent.length} 局平均<strong>${seconds(avg)} 秒</strong></div>
   </div>`)
  if(previous)panel.append(comparison(record,previous))
+ resultActions(panel,schulte,'调整模式')
+}
+function resultActions(panel,replay,options){
  const following=daily?next():null
  if(following!=null)button('下一项 · '+names[following],()=>{current=following;setup()},'primary',panel)
- else button('再来一局',schulte,'primary',panel)
+ else button('再来一局',replay,'primary',panel)
  const actions=row(panel)
- if(following!=null)button('再来一局',schulte,'soft',actions)
- button('调整模式',setup,'soft',actions)
+ if(following!=null)button('再来一局',replay,'soft',actions)
+ button(options,setup,'soft',actions)
  button('返回观星台',exit,'soft',actions)
 }
 function schulte(){
@@ -584,44 +585,159 @@ function schulte(){
  }
  const start=performance.now()
 }
-function stroop(voice){
- const palette=['#ff4545','#418cff','#36ce71','#fff238','#ff932e','#b777ff','#ff88bb','#fff'],words=[...'红蓝绿黄橙紫粉白']
- screen('<progress value="60" max="60"></progress><div id="word"></div><div class="answers"></div><p id="mic"></p>')
- let score=0,errors=0,remaining=60000,stamp=0,mode='',ans,rec,wait
- const recog=window.SpeechRecognition||window.webkitSpeechRecognition
- function disconnect(){clearTimeout(wait);if(rec){let old=rec;rec=null;old.abort()}}
- function answer(v){if(!stamp)return;if(v===ans)score++;else errors++;question()}
+const inkColors=['#ff5252','#479aff','#3add85','#fff342','#ff9b38','#b681ff','#ff91ce','#fff']
+const inkNames=[...'红蓝绿黄橙紫粉白']
+function speechEngine(){return window.SpeechRecognition||window.webkitSpeechRecognition}
+function stroopSetup(){
+ const panel=trainingPanel(names[1])
+ panel.insertAdjacentHTML('beforeend',`
+  <p class="gridRule">色词干扰 · 8 种颜色 · 60 秒</p>
+  <div class="inkExample"><strong style="color:${inkColors[1]}">红</strong><span>→</span><div>正确回答<b>蓝</b></div></div>
+  <p class="inkRule">只说字体的颜色，忽略字的意思。</p>`)
+ if(speechEngine()){
+  button('语音开始',()=>stroop(true),'primary',panel)
+  button('改用点击作答',()=>stroop(false),'soft',panel)
+  panel.insertAdjacentHTML('beforeend','<small class="micNote">语音模式需要麦克风权限。浏览器可能将音频发送至在线识别服务。</small>')
+ }else{
+  panel.insertAdjacentHTML('beforeend','<small class="micNote">当前浏览器不支持语音识别，请点击对应的颜色作答。</small>')
+  button('点击作答',()=>stroop(false),'primary',panel)
+ }
+}
+function stroopResult(record,previous){
+ const panel=trainingPanel('训练完成')
+ const {score,errors}=record.metrics
+ const rate=score+errors?Math.round(score*100/(score+errors))+'%':'—'
+ panel.insertAdjacentHTML('beforeend',`
+  <p class="gridRule">Stroop · ${record.mode}作答 · 60 秒</p>
+  <div class="timeScore">${score} <small>题</small></div>
+  <div class="accuracy">答对题数</div>
+  <div class="gridStats"><div>正确率<strong>${rate}</strong></div><div>答错<strong>${errors} 题</strong></div></div>`)
+ if(previous)panel.append(comparison(record,previous))
+ resultActions(panel,()=>stroop(record.mode==='语音'),'选择答题方式')
+}
+function stroop(voice=true){
+ screen(`<progress aria-label="剩余时间" value="60" max="60"></progress>
+ <div class="inkTask"><p>只看字体颜色</p><div id="word"></div></div>
+ <p id="mic" role="status"></p><div class="answers"></div><div id="inkControls"></div>`)
+ play.className='inkGame searching'
+ const word=$('#word'),mic=$('#mic'),choices=$('.answers'),controls=$('#inkControls'),bar=$('progress')
+ let score=0,errors=0,remaining=60000,stamp=null,mode='',ans,rec,wait,closed=false
+ function disconnect(){
+  clearTimeout(wait)
+  const prior=rec
+  rec=null
+  prior?.abort()
+ }
+ function tick(){
+  if(closed||stamp===null)return false
+  const now=performance.now()
+  remaining-=now-stamp;stamp=now
+  bar.value=Math.max(0,remaining/1000)
+  if(remaining>0)return true
+  finish(mode+'　答对 '+score+' 题　错误 '+errors+' 次',mode,{score,errors,ms:60000})
+  return false
+ }
  function question(){
- const [i,j]=shuffled(sequence(8));ans=i
- $('#word').textContent=words[j];$('#word').style.color=palette[i]
+  const [i,j,k]=shuffled(sequence(8))
+  // Avoid displaying the exact same stimulus twice in succession.
+  const text=i===ans&&inkNames[j]===word.textContent?k:j
+  ans=i
+  word.textContent=inkNames[text];word.style.color=inkColors[i]
  }
- function run(kind){if(ans==null)question();stamp=performance.now();mode=!mode||mode===kind?kind:'混合'}
- function change(speak,msg=''){
- disconnect();stamp=0;$('.answers').replaceChildren()
- if(speak&&!recog)return change(false,'此浏览器不支持语音识别，已改用点击。')
- toggle.textContent=speak?'切换为点击':'切换为语音'
- toggle.onclick=()=>change(!speak)
- $('#mic').textContent=msg||(speak?'正在连接麦克风…':'点击字体颜色')
- if(!speak){
- words.forEach((word,j)=>{let b=button(word,()=>answer(j),'pick',$('.answers'));b.style.color=palette[j]})
- run('点击');return
+ function answer(v){
+  if(!tick())return
+  if(v===ans)score++;else errors++
+  question()
  }
- const r=rec=new recog();r.lang='zh-CN';r.continuous=true
- r.onstart=()=>{if(rec!==r)return;clearTimeout(wait);$('#mic').textContent='正在聆听 · 请说出字体颜色';run('语音')}
- r.onresult=e=>{if(rec!==r)return;let value=e.results[e.resultIndex][0].transcript;let j=words.findIndex(w=>value.includes(w));if(j>=0)answer(j);$('#mic').textContent=j<0?'没有听清，请再说一次':'听到「'+words[j]+'」'}
- r.onerror=e=>{if(rec!==r)return;let why={'not-allowed':'麦克风权限未开启，请在浏览器设置中允许访问','no-speech':'没有听到声音','audio-capture':'未检测到麦克风',network:'语音网络连接失败'}[e.error]||'语音服务不可用';change(false,why+'，已切换为点击，可重试。')}
- r.onend=()=>{if(rec===r)change(false,'语音服务中断，已切换为点击。')}
- wait=setTimeout(()=>change(false,'麦克风连接超时，已改用点击。'),12000)
- try{r.start()}catch{change(false,'无法启动语音，请检查权限。')}
+ function pause(){
+  if(closed||(stamp!==null&&!tick()))return false
+  stamp=null;disconnect()
+  word.hidden=true
+  choices.replaceChildren();controls.replaceChildren()
+  return true
  }
- const toggle=button('',null)
- const timer=setInterval(()=>{
- if(!stamp)return
- let n=performance.now();remaining-=n-stamp;stamp=n
- $('progress').value=Math.max(0,remaining/1000)
- if(remaining<=0)finish(mode+'　答对 '+score+' 题　错误 '+errors+' 次',mode,{score,errors,ms:60000})
- },60)
- cleanup=()=>{clearInterval(timer);disconnect()};change(voice)
+ function run(kind){
+  if(ans==null)question()
+  word.hidden=false
+  mode=!mode||mode===kind?kind:'混合'
+  stamp=performance.now()
+ }
+ function control(label,fn,style='soft'){button(label,fn,style,controls)}
+ function interrupted(reason,background=false){
+  if(!pause())return
+  mic.textContent=reason+'。'+(ans==null?'尚未开始计时。':'已暂停计时，当前题目已保留。')
+  control(ans==null?'点击作答':'用点击继续',clickMode,'primary')
+  if(speechEngine())control(background?'用语音继续':'重试语音',listen)
+ }
+ function clickMode(){
+  if(!pause())return
+  mic.textContent='点击与字体颜色相同的选项'
+  inkNames.forEach((name,i)=>{
+   const b=button(name,()=>answer(i),'inkPick',choices)
+   b.style.setProperty('--ink',inkColors[i])
+  })
+  if(speechEngine())control('切换为语音',listen)
+  run('点击')
+ }
+ function listen(){
+  if(!pause())return
+  const Engine=speechEngine()
+  if(!Engine)return interrupted('当前浏览器不支持语音识别')
+  mic.textContent='正在连接麦克风，等待期间不计时…'
+  control('切换为点击',clickMode)
+  let r,handled=-1,stageName='启动识别'
+  function report(reason,code){
+   interrupted(reason+'（'+stageName+' · '+code+'）')
+  }
+  try{r=rec=new Engine()}catch(e){return report('浏览器无法创建语音服务',e.name)}
+  r.lang='zh-CN';r.continuous=true;r.interimResults=false
+  r.onaudiostart=()=>{stageName='已开始采音'}
+  r.onspeechstart=()=>{stageName='已检测到人声'}
+  r.onstart=()=>{
+   if(rec!==r||stamp!==null)return
+   if(stageName==='启动识别')stageName='等待采音'
+   clearTimeout(wait);mic.textContent='正在聆听 · 请说出字体颜色';run('语音')
+  }
+  r.onresult=e=>{
+   if(rec!==r||stamp===null)return
+   const index=e.results.length-1
+   const result=e.results[index]
+   if(index<=handled||!result?.isFinal)return
+   stageName='已收到识别结果'
+   handled=index
+   const reply=result[0].transcript.replace(/[\s，。！？,.!?]/g,'')
+   const match=/^([红蓝绿黄橙紫粉白])色?$/.exec(reply)
+   if(!match){mic.textContent='请一次只说一种颜色，再试一次';return}
+   mic.textContent='听到「'+match[1]+'」'
+   answer(inkNames.indexOf(match[1]))
+  }
+  r.onerror=e=>{
+   if(rec!==r)return
+   const reasons={
+    'not-allowed':'请检查系统和浏览器是否允许使用麦克风与语音识别',
+    'service-not-allowed':'浏览器拒绝使用语音服务，可换用 Safari 或 Chrome',
+    'language-not-supported':'当前语音服务不支持普通话识别',
+    'audio-capture':'无法采集声音，请检查系统的输入设备',
+    'no-speech':'未检测到说话声，请检查输入音量',
+    aborted:'浏览器中止了语音识别',
+    network:'无法连接语音识别服务，请检查网络或换用其他浏览器'
+   }
+   report(reasons[e.error]||'语音识别失败',e.error||'unknown')
+  }
+  r.onend=()=>{if(rec===r)report('浏览器结束了语音会话，未提供错误原因','end')}
+  wait=setTimeout(()=>{if(rec===r)report('启动超时，请检查是否有待确认的权限弹窗','timeout')},12000)
+  try{r.start()}catch(e){report('无法启动语音识别',e.name)}
+ }
+ function visibility(){
+  if(document.hidden&&(stamp!==null||rec))interrupted('已离开训练页面',true)
+ }
+ const timer=setInterval(tick,60)
+ document.addEventListener('visibilitychange',visibility)
+ cleanup=()=>{
+  closed=true;clearInterval(timer);disconnect()
+  document.removeEventListener('visibilitychange',visibility)
+ }
+ if(voice)listen();else clickMode()
 }
 function auditory(){
  screen('<p id="seq"></p><div id="digits"></div><p id="audioMsg"></p>')
