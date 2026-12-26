@@ -9,7 +9,23 @@ let data={targets:[0,1,2],history:[],less:matchMedia('(prefers-reduced-motion: r
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
 let hide
 function notify(msg){$('#notice').textContent=msg;clearTimeout(hide);hide=setTimeout(()=>$('#notice').textContent='',3500)}
-function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{notify('浏览器无法保存记录，请检查本地存储权限。')}}
+function save(){
+ try{
+  localStorage.setItem(key,JSON.stringify(data))
+  $('#saveWarning')?.remove()
+  return true
+ }catch{
+  if(!$('#saveWarning')){
+   const warning=document.createElement('div')
+   warning.id='saveWarning'
+   warning.setAttribute('role','alert')
+   warning.textContent='尚未保存到浏览器，关闭页面会丢失本次更改。'
+   button('重试保存',()=>{if(save())notify('已保存到当前浏览器。')},'retry',warning)
+   document.body.append(warning)
+  }
+  return false
+ }
+}
 stage.less(data.less)
 const sequence=n=>Array.from({length:n},(_,i)=>i)
 function shuffled(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -83,22 +99,240 @@ $('#settings').onclick=()=>{
  show('设置','<label><input type="checkbox" '+(data.less?'checked':'')+'> 减少动态效果</label><p>训练记录与数独存档只保存在当前浏览器。清除站点数据会移除记录。</p>')
  modal.querySelector('input').onchange=e=>{data.less=e.target.checked;stage.less(data.less);save()}
 }
+// Keep the display text for older saves. Compare only records with the same rules.
+function seriesKey(x){
+ return JSON.stringify([x.version,x.i,x.mode])
+}
+function performanceRows(x){
+ const m=x.metrics
+ const seconds=ms=>(ms/1000).toFixed(2)+' 秒'
+ const accuracy=(hits,n)=>n?Math.round(100*hits/n)+'%':'—'
+ switch(x.i){
+ case 0:return {'完成用时':seconds(m.ms),'点错次数':m.errors+' 次'}
+ case 1:return {'60 秒答对':m.score+' 题','答错':m.errors+' 题','正确率':accuracy(m.score,m.score+m.errors)}
+ case 2:return {'解题用时':seconds(m.ms)}
+ case 3:{
+  const rows={'答对':m.score+'/12','首次答对':m.first+'/12'}
+  m.lengths.forEach(({total,correct,first,replays},j)=>{
+   if(total){
+    rows[j+4+' 位 · 首次答对']=first+'/'+total
+    rows[j+4+' 位 · 总答对']=correct+'/'+total
+    rows[j+4+' 位 · 重听题数']=replays+' 题'
+   }
+  })
+  return rows
+ }
+ case 4:return {'排序答对':m.correct[0]+'/10','排序平均用时':seconds(m.times[0]/10),
+  '动作答对':m.correct[1]+'/10','动作平均用时':seconds(m.times[1]/10)}
+ }
+}
+function comparison(record,previous){
+ const box=document.createElement('div')
+ box.className='comparison'
+ const title=document.createElement('div')
+ title.textContent=record.mode+' · '+(previous?'与上次同模式对比':'首次记录该模式的分项成绩')
+ box.append(title)
+ const table=document.createElement('table')
+ const row=(values,header=false)=>{
+  const tr=table.insertRow()
+  for(const v of values){
+   const cell=document.createElement(header?'th':'td')
+   cell.textContent=v??'—';tr.append(cell)
+  }
+ }
+ const a=performanceRows(record),b=previous?performanceRows(previous):{}
+ row(previous?['训练指标','本局','上次 '+previous.day.slice(5)]:['训练指标','本局'],true)
+ for(const label of new Set([...Object.keys(a),...Object.keys(b)])){
+  row(previous?[label,a[label],b[label]]:[label,a[label]])
+ }
+ box.append(table)
+ return box
+}
+// Local calendar days, including today. Multiple games on a day count once per axis.
+function trainingWeeks(history,sources,practice,anchor=new Date()){
+ const days=sequence(14).map(j=>{
+  const d=new Date(anchor)
+  d.setDate(d.getDate()+j-13)
+  return d.toLocaleDateString('sv-SE')
+ })
+ const daily=new Map(days.map(d=>[d,new Set()]))
+ for(const x of history)daily.get(x.day)?.add(x.i)
+ return [days.slice(7),days.slice(0,7)].map(dates=>{
+  const byGoal=sources.map((games,i)=>dates.filter(d=>
+   games.some(j=>daily.get(d).has(j))||(i===0&&practice[d]>0)))
+  return {dates,byGoal,counts:byGoal.map(a=>a.length)}
+ })
+}
+
+function drawRadar(weeks,select){
+ const plot=$('#axes')
+ const point=(i,n)=>{
+  const angle=i*2*Math.PI/5
+  return [200+14*n*Math.sin(angle),156-14*n*Math.cos(angle)]
+ }
+ const polygon=values=>values.map((n,i)=>point(i,n).join(',')).join(' ')
+ const grid=sequence(7).map(j=>'<polygon points="'+polygon(goals.map(()=>j+1))+'"/>').join('')
+ const spokes=goals.map((_,i)=>'<path d="M200 156L'+point(i,7).join(' ')+'"/>').join('')
+ const shapes=weeks.map(({counts},k)=>{
+  if(!counts.some(Boolean))return ''
+  const color=k?'#92c9ff':'#ffcf86'
+  const outline='<polygon points="'+polygon(counts)+'" fill="'+color+'" fill-opacity=".11" stroke="'+color+'" stroke-width="2.3" stroke-linejoin="round" stroke-dasharray="'+(k?'5 4':'none')+'"/>'
+  const dots=counts.map((n,i)=>{
+   if(!n)return ''
+   const [x,y]=point(i,n)
+   return '<circle cx="'+x+'" cy="'+y+'" r="'+(k?6:4)+'" fill="'+(k?'#162844':color)+'" stroke="'+color+'" stroke-width="1.7"/>'
+  }).join('')
+  return outline+dots
+ })
+ plot.innerHTML='<svg viewBox="0 0 400 300" aria-hidden="true"><g fill="none" stroke="#9db4d446">'+grid+spokes+'</g>'+shapes.reverse().join('')+'<circle cx="200" cy="156" r="3" fill="#ffdda2"/></svg>'
+ const positions=[[50,9],[87,41],[74,89],[26,89],[13,41]]
+ goals.forEach((g,i)=>{
+  const b=button(g,()=>select(i),'radarLabel',plot)
+  b.style.left=positions[i][0]+'%';b.style.top=positions[i][1]+'%'
+  const [a,c]=weeks.map(w=>w.counts[i])
+  b.insertAdjacentHTML('beforeend','<span><b>'+(a||'—')+'</b> / <em>'+(c||'—')+'</em></span>')
+  b.setAttribute('aria-label',g+'，近七天'+(a?a+'天':'无记录')+'，前七天'+(c?c+'天':'无记录'))
+ })
+ const range=w=>w.dates[0].slice(5).replace('-','.')+'–'+w.dates[6].slice(5).replace('-','.')
+ $('#weekLegend').innerHTML=weeks.map((w,k)=>'<span>'+(k?'前 7 天':'近 7 天')+' · '+range(w)+'</span>').join('')
+}
+
+// Aggregate raw results only within a single game, input mode and rule version.
+function weekMetrics(rows){
+ const sum=fn=>rows.reduce((s,x)=>s+fn(x.metrics),0)
+ const average=fn=>(sum(fn)/rows.length).toFixed(1)
+ const rate=(n,d)=>d?Math.round(100*n/d)+'%':'—'
+ switch(rows[0].i){
+ case 0:return {'平均用时':average(m=>m.ms/1000)+' 秒','平均点错':average(m=>m.errors)+' 次'}
+ case 1:return {'每局答对':average(m=>m.score)+' 题','正确率':rate(sum(m=>m.score),sum(m=>m.score+m.errors))}
+ case 2:return {'平均解题用时':average(m=>m.ms/1000)+' 秒'}
+ case 3:{
+  const result={}
+  for(let i=0;i<4;i++){
+   const total=sum(m=>m.lengths[i].total)
+   if(total)result[(i+4)+' 位首次答对']=sum(m=>m.lengths[i].first)+'/'+total
+  }
+  return result
+ }
+ case 4:return {'排序正确率':rate(sum(m=>m.correct[0]),10*rows.length),'排序每题':average(m=>m.times[0]/10000)+' 秒',
+  '动作正确率':rate(sum(m=>m.correct[1]),10*rows.length),'动作每题':average(m=>m.times[1]/10000)+' 秒'}
+ }
+}
+
+function weekDetails(weeks,axis,history,openDay){
+ const panel=$('#weekDetails')
+ panel.replaceChildren()
+ if(axis<0)return
+ weeks.forEach((w,i)=>{
+  const row=document.createElement('div')
+  row.className='weekDays'
+  row.textContent=i?'前 7 天':'近 7 天'
+  for(const d of w.byGoal[axis])button(d.slice(5).replace('-','.'),()=>openDay(d),'weekDay',row)
+  if(!w.counts[axis])row.append(' · 暂无记录')
+  panel.append(row)
+ })
+ const groups=new Map()
+ let legacy=0
+ for(const item of history){
+  const period=weeks.findIndex(w=>w.dates.includes(item.day))
+  if(period<0)continue
+  if(!item.version||!item.metrics){legacy++;continue}
+  if(item.version!==1)continue
+  const key=seriesKey(item)
+  if(!groups.has(key))groups.set(key,[[],[]])
+  groups.get(key)[period].push(item)
+ }
+ for(const group of groups.values()){
+  const x=group[0][0]||group[1][0]
+  if(x.i===2&&axis===0)continue
+  const box=document.createElement('details')
+  box.className='comparison'
+  const label=document.createElement('summary')
+  label.textContent=names[x.i]+' · '+x.mode
+  box.append(label)
+  const table=document.createElement('table')
+  const add=values=>{
+   const tr=table.insertRow()
+   for(const value of values)tr.insertCell().textContent=value
+  }
+  add(['同模式成绩',...group.map((g,i)=>(i?'前':'近')+' 7 天 · '+g.length+' 局')])
+  const stats=group.map(g=>g.length?weekMetrics(g):{})
+  for(const key of new Set(stats.flatMap(Object.keys)))add([key,...stats.map(s=>s[key]??'—')])
+  box.append(table)
+  panel.append(box)
+ }
+ if(legacy){
+  const tip=document.createElement('p')
+  tip.textContent='这两周有 '+legacy+' 局旧成绩仅计入练习天数。可在下方历史记录查看原始结果。'
+  panel.append(tip)
+ }
+}
+
+function activityChart({dates:days,byGoal},selectAxis){
+ const panel=document.createElement('details')
+ panel.className='activity'
+ const label=document.createElement('summary')
+ label.textContent='近 7 天 · 五维训练日历'
+ panel.append(label)
+ const table=document.createElement('table')
+ const header=table.insertRow()
+ header.insertCell().textContent='训练维度'
+ for(const d of days){
+  const cell=header.insertCell()
+  cell.textContent=d===day()?'今':String(+d.slice(-2))
+  cell.title=d
+ }
+ goals.forEach((goal,i)=>{
+  const tr=table.insertRow()
+  button(goal,()=>selectAxis(i),'dimension',tr.insertCell())
+  for(const d of days){
+   const exercised=byGoal[i].includes(d)
+   const cell=tr.insertCell()
+   cell.textContent=exercised?'✦':'·'
+   cell.className=exercised?'trained':''
+   cell.setAttribute('aria-label',d+' '+goal+(exercised?' 已练习':' 暂无记录'))
+  }
+ })
+ const note=document.createElement('p')
+ note.textContent='星光表示当天练过该维度。未解完的数独只计入专注练习。'
+ panel.append(table,note)
+ return panel
+}
 function records(){
  const sources=[[0,1,2,4],[3],[0,1,4],[2],[1,4]]
  const practice={...data.practiceDays}
  if(data.practice?.ms)practice[data.practice.day]=data.practice.ms
  const history=data.history.slice().reverse()
  const dates=new Set([...Object.keys(practice),...history.map(x=>x.day)])
- const mode=x=>x.i===3?'倒序 12 题':x.i===4?'交替 20 题':x.result.split('　')[0]
- show('个人成长',`<section class="growth">
+ const prior=new Map(),latest=new Map()
+ for(const item of data.history){
+  if(item.version!==1||!item.metrics)continue
+  const id=seriesKey(item)
+  prior.set(item,latest.get(id));latest.set(id,item)
+ }
+ const mode=x=>x.mode||(x.i===3?'倒序 12 题':x.i===4?'交替 20 题':x.result.split('　')[0])
+ show('训练雷达图',`<section class="growth">
  <p>练习 ${dates.size} 天　·　完成 ${history.length} 局</p>
  <details><summary>今日训练 · ${plan().filter(done).length}/${plan().length}</summary>${plan().map(i=>'<p>'+(done(i)?'✦　':'◇　')+names[i]+'</p>').join('')}</details>
- <div id="axes" style="margin-top:12px"></div><p id="origin"></p>
+ <section class="radar">
+ <h3>五维训练频率</h3>
+ <div id="weekLegend"></div>
+ <div id="axes"></div>
+ <small>每圈代表 1 天 · 同日只计一次 · “—” 表示暂无记录</small>
+ <p id="origin" aria-live="polite"></p><div id="weekDetails"></div>
+ </section>
  <div class="month"><button aria-label="上个月">‹</button><strong></strong><button aria-label="下个月">›</button></div>
  <div id="calendar"></div>
  <p id="dateInfo"></p>
  <div class="filters"><select aria-label="训练项目"></select><select aria-label="训练模式"></select><button>重置</button></div>
  <p id="summary"></p><div id="entries"></div></section>`)
+ const weeks=trainingWeeks(history,sources,practice)
+ function selectAxis(i){
+  axis=axis===i?-1:i;game.value='';date='';axes();calendar();modes()
+  $('#origin').scrollIntoView({block:'nearest'})
+ }
+ drawRadar(weeks,selectAxis)
+ $('.radar').after(activityChart(weeks[0],selectAxis))
  const [game,kind]=modal.querySelectorAll('select')
  game.add(new Option('全部项目',''))
  names.forEach((name,i)=>game.add(new Option(name,i)))
@@ -107,15 +341,20 @@ function records(){
  function matches(x){return axis<0||sources[axis].includes(x.i)}
  function render(){
   const filtered=history.filter(x=>matches(x)&&(!date||x.day===date)&&(!game.value||x.i===+game.value)&&(!kind.value||mode(x)===kind.value))
-  $('#summary').textContent=filtered.length?'符合条件的记录 · '+filtered.length+' 局':history.length?'没有符合条件的完整对局':'完成第一局后，这里会显示你的成绩。'
+  $('#summary').textContent=(axis<0?'':goals[axis]+' · ')+(filtered.length?'符合条件的记录 · '+filtered.length+' 局':history.length?'没有符合条件的完整对局':'完成第一局后，这里会显示你的成绩。')
   const box=$('#entries')
   box.replaceChildren()
   let offset=0
   function more(){
    for(const x of filtered.slice(offset,offset+20)){
-    const p=document.createElement('p')
+    const p=document.createElement(prior.has(x)?'details':'div')
     p.className='record'
-    p.textContent=x.day+'　'+names[x.i]+'\n'+x.result
+    const label=document.createElement(prior.has(x)?'summary':'div')
+    label.textContent=x.day+'　'+names[x.i]+(prior.has(x)?'　· 详情':'')+'\n'+x.result
+    p.append(label)
+    if(prior.has(x))p.addEventListener('toggle',()=>{
+     if(p.open&&p.children.length===1)p.append(comparison(x,prior.get(x)))
+    })
     box.append(p)
    }
    offset+=20
@@ -130,14 +369,14 @@ function records(){
   render()
  }
  function axes(){
-  $('#axes').replaceChildren()
-  goals.forEach((g,i)=>{
-   const active=history.some(x=>sources[i].includes(x.i))||([0,3].includes(i)&&Object.keys(practice).length)
-   const b=button((active?'✦ ':'◇ ')+g,()=>{axis=axis===i?-1:i;game.value='';axes();modes()},active?'lit':'', $('#axes'))
-   b.setAttribute('aria-pressed',axis===i)
+  modal.querySelectorAll('.radarLabel').forEach((b,i)=>b.setAttribute('aria-pressed',axis===i))
+  weekDetails(weeks,axis,history.filter(matches),d=>{
+   date=d;month=new Date(d+'T12:00:00');month.setDate(1)
+   game.value='';calendar();modes()
+   $('#dateInfo').scrollIntoView({block:'center'})
   })
   for(const op of game.options)op.disabled=op.value!==''&&axis>=0&&!sources[axis].includes(+op.value)
-  $('#origin').textContent=axis<0?(dates.size?'亮起的星代表练过的维度，点选可查看来源。':'正在建立你的能力画像 · 点选维度查看关联训练'):goals[axis]+' · '+sources[axis].map(i=>names[i]).join('、')
+  $('#origin').textContent=axis<0?(dates.size?'点选维度，查看练习日期与同模式成绩。':'正在建立你的能力画像 · 点选维度查看关联训练'):goals[axis]+' · '+sources[axis].map(i=>names[i]).join('、')
  }
  function calendar(){
   const y=month.getFullYear(),m=month.getMonth(),box=$('#calendar')
@@ -201,12 +440,15 @@ function setup(){
  }
  button('开始训练',()=>[schulte,stroop,sudoku,auditory,visual][current](),'primary')
 }
-function finish(result){
+function finish(result,mode,metrics){
  const before=next()
  cleanup();cleanup=()=>{}
- data.history.push({day:day(),i:current,result})
+ const record={day:day(),i:current,result,mode,metrics,version:1,id:crypto.randomUUID?.()??String(Date.now())+'-'+data.history.length}
+ const previous=data.history.findLast(x=>x.metrics&&seriesKey(x)===seriesKey(record))
+ data.history.push(record)
  if(before!=null&&next()==null)won=true
  save();screen('<div class="crest">'+icon(current)+'</div><h2>训练完成</h2><p>'+result+'</p>')
+ play.append(comparison(record,previous))
  if(daily&&next()!=null)button('下一项 · '+names[next()],()=>{current=next();setup()},'primary')
  button('再来一局',setup);button('返回观星台',exit)
 }
@@ -222,7 +464,11 @@ function schulte(){
  b.animate([{background:good?'#539e94':'#bf394f'},{background:'transparent'}],310)
  if(!good){errors++;return}
  b.disabled=true;target+=step
- if(target<1||target>n*n)finish(n+'×'+n+' '+(data.reverse?'倒序':'正序')+(data.rainbow?'多色':'单色')+'　'+((performance.now()-start)/1000).toFixed(2)+' 秒　错误 '+errors+' 次')
+ if(target<1||target>n*n){
+  const mode=n+'×'+n+' '+(data.reverse?'倒序':'正序')+(data.rainbow?'多色':'单色')
+  const ms=Math.round(performance.now()-start)
+  finish(mode+'　'+(ms/1000).toFixed(2)+' 秒　错误 '+errors+' 次',mode,{ms,errors})
+ }
  },'square',board)
  if(data.rainbow)b.style.color='hsl('+Math.floor(360*Math.random())+' 90% 77%)'
  }
@@ -262,13 +508,14 @@ function stroop(voice){
  if(!stamp)return
  let n=performance.now();remaining-=n-stamp;stamp=n
  $('progress').value=Math.max(0,remaining/1000)
- if(remaining<=0)finish(mode+'　答对 '+score+' 题　错误 '+errors+' 次')
+ if(remaining<=0)finish(mode+'　答对 '+score+' 题　错误 '+errors+' 次',mode,{score,errors,ms:60000})
  },60)
  cleanup=()=>{clearInterval(timer);disconnect()};change(voice)
 }
 function auditory(){
  screen('<p id="seq"></p><div id="digits"></div><p id="audioMsg"></p>')
  let q=0,len=4,streak=0,score=0,first=0,repeated,answer,ready=false,token=0,timer,highest=4
+ const lengths=sequence(4).map(()=>({total:0,correct:0,first:0,replays:0}))
  let audio=window.speechSynthesis
  const replay=button('重听',()=>{if(replay.textContent==='重听')repeated=true;replay.textContent='重听';say()}),more=button('下一题',nextQ,'primary')
  function say(){
@@ -288,7 +535,7 @@ function auditory(){
  one()
  }
  function nextQ(){
- if(q===12)return finish('答对 '+score+'/12　首次正确 '+Math.round(100*first/12)+'%　最高 '+highest+' 位')
+ if(q===12)return finish('答对 '+score+'/12　首次正确 '+Math.round(100*first/12)+'%　最高 '+highest+' 位','倒序 12 题',{score,first,highest,lengths})
  q++;highest=Math.max(highest,len);repeated=false;more.hidden=true;replay.textContent='重听';$('#seq').textContent='第 '+q+' / 12 题　·　'+len+' 位'
  answer=shuffled(sequence(10)).slice(0,len).join('');say()
  }
@@ -300,6 +547,11 @@ function auditory(){
  if(el.textContent.length<len)return
  ready=false;replay.disabled=true
  const correct=el.textContent===answer
+ const bucket=lengths[len-4]
+ bucket.total++
+ if(repeated)bucket.replays++
+ if(correct)bucket.correct++
+ if(correct&&!repeated)bucket.first++
  $('#audioMsg').textContent=correct?'回答正确':'正确顺序为 '+answer
  if(correct){score++;if(!repeated)first++;streak=repeated?0:Math.max(streak,0)+1}
  else streak=Math.min(0,streak)-1
@@ -314,11 +566,21 @@ function visual(){
  let order
  do{order=shuffled(sequence(20).map(i=>i%2)).join('')}while(/000|111/.test(order))
  let q=0,s=[0,0]
+ const times=[0,0]
+ let started,elapsed=0
+ function visibility(){
+  if(document.hidden){if(started!=null)elapsed+=performance.now()-started;started=null}
+  else started=performance.now()
+ }
+ document.addEventListener('visibilitychange',visibility)
+ cleanup=()=>document.removeEventListener('visibilitychange',visibility)
  function load(){
- if(q===20)return finish('得分 '+5*(s[0]+s[1])+'　排序 '+s[0]+'/10　动作 '+s[1]+'/10')
+ if(q===20)return finish('得分 '+5*(s[0]+s[1])+'　排序 '+s[0]+'/10　动作 '+s[1]+'/10','交替 20 题',{correct:s,times})
  let type=+order[q]
  screen('<p>第 '+(q+1)+' / 20 题</p><h2>'+(type?'忽略词义，判断实际动作':'忽略字号，按数值从大到小点击')+'</h2>')
+ elapsed=0;started=document.hidden?null:performance.now()
  const end=ok=>{
+ times[type]+=Math.round(elapsed+(started==null?0:performance.now()-started))
  if(ok)s[type]++
  q++;play.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
  play.insertAdjacentHTML('beforeend','<p>'+(ok?'正确':'正确答案　'+solution)+'</p>')
@@ -401,7 +663,7 @@ function sudoku(d){
  }else{d.cells[idx]=n;d.notes[idx]=[]}
  paint();save()
  if(d.cells.every((v,i)=>v===d.sol[i])){
- count();data.board=null;finish(levels[d.level]+'　用时 '+Math.floor(d.ms/60000)+' 分 '+Math.floor(d.ms/1000%60)+' 秒')
+ count();data.board=null;finish(levels[d.level]+'　用时 '+Math.floor(d.ms/60000)+' 分 '+Math.floor(d.ms/1000%60)+' 秒',levels[d.level],{ms:Math.round(d.ms)})
  }
  }
  const tiles=sequence(81).map(i=>{let b=button('',()=>{idx=i;paint()},'tile',$('.sudoku'));b.setAttribute('aria-label','第'+(Math.floor(i/9)+1)+'行第'+(1+i%9)+'格');return b})
