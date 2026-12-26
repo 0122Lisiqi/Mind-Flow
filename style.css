@@ -158,10 +158,10 @@ dialog:has(.growth) h2{margin:0}
 @media(max-width:375px){.brand svg{width:10vw}.slogan{font-size:2.75vw}h1{font-size:5vw}nav{gap:8px}#records{font-size:13px}}
 
 /* Schulte setup and results share the observatory backdrop. */
-#play:is(.schulte,.inkGame){position:relative;isolation:isolate;gap:12px;padding:64px 3vw 20px;color:#fff1d8}
-:is(.schulte,.inkGame) .bar{align-items:center;top:14px;z-index:1;color:#e4e6f7;font-size:15px}
-:is(.schulte,.inkGame) #back{min-height:40px}
-:is(.schulte,.inkGame) #back:hover{color:#ffd290}
+#play:is(.schulte,.inkGame,.puzzle){position:relative;isolation:isolate;gap:12px;padding:64px 3vw 20px;color:#fff1d8}
+:is(.schulte,.inkGame,.puzzle) .bar{align-items:center;top:14px;z-index:1;color:#e4e6f7;font-size:15px}
+:is(.schulte,.inkGame,.puzzle) #back{min-height:40px}
+:is(.schulte,.inkGame,.puzzle) #back:hover{color:#ffd290}
 #play.lounge{align-items:flex-start;padding-left:10vw;background:#101832}
 .loungeSky,.lounge:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 32%;z-index:-2}
 .lounge:before{content:"";background:linear-gradient(90deg,#07112beb,#07132b9c 38%,transparent 72%),linear-gradient(#070d2091,transparent 17%,transparent 76%,#08122c5c);z-index:-1}
@@ -246,4 +246,34 @@ dialog:has(.growth) h2{margin:0}
  .inkGame .answers{gap:5px}
  .inkPick{min-height:40px}
  .inkGame .bar{top:2px}
+}
+
+.puzzleLevels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.puzzleLevels .choice{padding:12px;font-size:18px}
+.puzzleLevels small,.puzzleHint{display:block;font-size:13px;line-height:1.6}
+.puzzleLevels small{margin-top:3px}
+.puzzle .gridPanel>.soft{margin:6px 0}
+#play.puzzle.searching{--side:min(94vw,calc(100svh - 248px),560px);gap:12px;padding:58px 0 14px}
+.puzzleHead{font:600 22px "Songti SC",serif;letter-spacing:.1em}
+.puzzleHead span{font:15px system-ui;color:#fac881}
+.puzzle .sudoku{width:var(--side);grid-template-rows:repeat(9,1fr);border-radius:8px;overflow:hidden;background:#12203a;box-shadow:0 16px 50px #040b2066}
+.puzzle .tile{font-size:calc(var(--side) / 18);font-variant-numeric:tabular-nums;min-width:0;min-height:0;user-select:none;-webkit-tap-highlight-color:transparent}
+.puzzle .tile small{grid-template-rows:repeat(3,1fr);font-size:calc(var(--side) / 40);color:#bbdefd}
+.puzzle .tile.chosen{background:#413850;box-shadow:inset 0 0 0 2px #ffcd7e}
+.puzzle .tile:focus-visible{outline-offset:-3px}
+.puzzle .pad{width:var(--side);gap:4px}
+.puzzle .pad .pick{flex:1;font-size:clamp(17px,3vh,23px);border-radius:9px;background:#203455;color:#f7e6cc;min-height:46px}
+.puzzleTools{width:var(--side)}
+.puzzleTools .pick{flex:1;font-size:15px;min-height:44px;padding:6px;border-radius:12px}
+@media(max-height:540px) and (orientation:landscape){
+ #play.puzzle.searching{--side:min(52vw,94svh);display:grid;grid-template-columns:var(--side) 39vw;grid-template-rows:1fr auto auto 1fr;padding:0;align-content:center;gap:6px 3vw}
+ #play.puzzle[hidden]{display:none}
+ .puzzle .sudoku{grid-row:1/5;grid-column:1}
+ .puzzle .bar{top:0;left:59%;right:auto}
+ .puzzle .bar span{display:none}
+ .puzzle .puzzleHead{align-self:end}
+ .puzzle .pad{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+ .puzzle .pad .pick{width:100%;min-height:36px}
+ .puzzleTools{width:100%;flex-wrap:nowrap}
+ .puzzleTools .pick{padding:3px;font-size:13px}
 }

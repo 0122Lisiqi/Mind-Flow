@@ -44,6 +44,61 @@ async function exercise(){
   window.setInterval=interval
   check(last().mode==='点击'&&last().metrics.score+last().metrics.errors===1,'stroop')
   current=2
+  // Count solutions independently from the generator, stopping at the second.
+  function solutions(a){
+   let index=-1,options
+   for(let i=0;i<81;i++)if(!a[i]){
+    const allowed=new Set([1,2,3,4,5,6,7,8,9])
+    for(let j=0;j<9;j++){
+     allowed.delete(a[Math.floor(i/9)*9+j])
+     allowed.delete(a[i%9+9*j])
+     allowed.delete(a[27*Math.floor(i/27)+3*Math.floor(i%9/3)+9*Math.floor(j/3)+j%3])
+    }
+    if(!allowed.size)return 0
+    if(index<0||allowed.size<options.size){index=i;options=allowed}
+   }
+   if(index<0)return 1
+   let total=0
+   for(const value of options){
+    a[index]=value;total+=solutions(a);a[index]=0
+    if(total>=2)break
+   }
+   return total
+  }
+  patterns.forEach((pool,level)=>{
+   for(const seed of pool){
+    const clues=[...seed].map(Number)
+    check(solveLogic(clues)?.level===level&&solutions(clues)===1,'seed level and uniqueness')
+   }
+   for(let i=0;i<8;i++){
+    const puzzle=newPuzzle(level)
+    if(level===1||level===2){
+     check(puzzle.steps.join()===(level===1?'36,0,0,0':'38,1,0,0'),'gentler difficulty')
+     check(puzzle.version===3,'new difficulty grouping')
+    }
+    check(solveLogic(puzzle.givens)?.level===level&&solutions(puzzle.givens.slice())===1,'generated level and uniqueness')
+   }
+  })
+  setup()
+  all('.puzzleLevels button')[1].click()
+  $('.gridPanel .primary').click()
+  const first=data.board.givens.indexOf(0)
+  $('.puzzleTools button').click()
+  $('.pad button').click()
+  check(data.board.notes[first][0]===1&&!data.board.cells[first],'pencil')
+  for(let i=0;i<30;i++){now+=10000;$('.pad button').click()}
+  check(done(2)&&!data.history.some(x=>x.i===2),'practice only')
+  setup();loadProgress();setup()
+  $('.gridPanel .primary').click()
+  check($('.puzzleTools button').getAttribute('aria-pressed')==='true'&&$('.tile.chosen').textContent==='1','resume notes')
+  all('.puzzleTools button')[1].click()
+  check(!data.board.notes[first].length,'erase notes')
+  $('.tile.given').click()
+  const given=$('.tile.chosen').textContent
+  $('.pad button').click()
+  check($('.tile.chosen').textContent===given,'immutable clue')
+  cleanup()
+  data.board=null;data.practice=null
   const d=newPuzzle(0)
   sudoku(d)
   now+=2150

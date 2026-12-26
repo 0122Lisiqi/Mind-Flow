@@ -249,7 +249,7 @@ function weekDetails(weeks,axis,history,openDay){
   const period=weeks.findIndex(w=>w.dates.includes(item.day))
   if(period<0)continue
   if(!item.version||!item.metrics){legacy++;continue}
-  if(item.version!==1)continue
+  if(!(item.version===1||item.i===2&&[2,3].includes(item.version)))continue
   const key=seriesKey(item)
   if(!groups.has(key))groups.set(key,[[],[]])
   groups.get(key)[period].push(item)
@@ -318,7 +318,7 @@ function records(){
  const dates=new Set([...Object.keys(practice),...history.map(x=>x.day)])
  const prior=new Map(),latest=new Map()
  for(const item of history){
-  if(item.version!==1||!item.metrics)continue
+  if(!(item.version===1||item.i===2&&[2,3].includes(item.version))||!item.metrics)continue
   const id=seriesKey(item)
   prior.set(item,latest.get(id));latest.set(id,item)
  }
@@ -431,29 +431,21 @@ function setup(){
  cleanup();cleanup=()=>{}
  if(current===0)return gridSetup()
  if(current===1)return stroopSetup()
+ if(current===2)return sudokuSetup()
  screen('<div class="crest">'+icon(current)+'</div><h2>'+names[current]+'</h2><p>'+rules[current]+'</p>')
- if(current===2){
- if(data.board)button('继续上次的数独',()=>sudoku(data.board),'primary')
- play.insertAdjacentHTML('beforeend','<p class="note">练习满 5 分钟或解出一局即可完成今日任务。</p>')
- let r=row()
- levels.forEach((v,j)=>button(v,()=>{
- if(data.board&&!confirm('新开一局会替换未完成的棋盘，确定继续？'))return
- data.difficulty=j;sudoku(newPuzzle(j))
- },'pick',r))
- return
- }
  button('开始训练',()=>[schulte,stroop,sudoku,auditory,visual][current](),'primary')
 }
-function finish(result,mode,metrics){
+function finish(result,mode,metrics,version=1){
  const before=next()
  cleanup();cleanup=()=>{}
- const record={day:day(),i:current,result,mode,metrics,version:1,id:crypto.randomUUID?.()??String(Date.now())+'-'+data.history.length}
+ const record={day:day(),i:current,result,mode,metrics,version,id:crypto.randomUUID?.()??String(Date.now())+'-'+data.history.length}
  const previous=data.history.findLast(x=>x.metrics&&seriesKey(x)===seriesKey(record))
  data.history.push(record)
  if(before!=null&&next()==null)won=true
  save()
  if(current===0)return gridResult(record,previous)
  if(current===1)return stroopResult(record,previous)
+ if(current===2)return sudokuResult(record,previous)
  screen('<div class="crest">'+icon(current)+'</div><h2>训练完成</h2><p>'+result+'</p>')
  play.append(comparison(record,previous))
  if(daily&&next()!=null)button('下一项 · '+names[next()],()=>{current=next();setup()},'primary')
@@ -477,7 +469,7 @@ function gridHistory(mode){
 }
 function trainingPanel(title){
  screen()
- play.className=(current===0?'schulte':'inkGame')+' lounge'
+ play.className=['schulte','inkGame','puzzle'][current]+' lounge'
  const sky=$('.sky').cloneNode()
  sky.className='loungeSky'
  play.prepend(sky)
@@ -830,84 +822,234 @@ function visual(){
 const levels=['简单','中等','困难','专家']
 const units=[...sequence(9).map(i=>sequence(9).map(j=>9*i+j)),...sequence(9).map(i=>sequence(9).map(j=>9*j+i)),...sequence(9).map(i=>sequence(9).map(j=>27*Math.floor(i/3)+3*(i%3)+9*Math.floor(j/3)+j%3))]
 const peers=sequence(81).map(i=>[...new Set(units.filter(u=>u.includes(i)).flat())])
-function rate(board){
- const a=board.slice(),nums=sequence(9).map(i=>i+1)
- let hidden=0
- while(a.includes(0)){
- let changed=false
- let candidates=a.map((v,i)=>v?[]:nums.filter(n=>!peers[i].some(p=>a[p]===n)))
- for(let i=0;i<81;i++)if(candidates[i].length===1){a[i]=candidates[i][0];changed=true}
- if(changed)continue
- scan:for(const u of units)for(const n of nums){
- let f=u.filter(i=>candidates[i].includes(n))
- if(f.length===1){a[f[0]]=n;changed=true;hidden++;break scan}
+// Every placement must follow from the clues. No guesses are accepted.
+function solveLogic(givens){
+ const cells=givens.slice()
+ const masks=cells.map((v,i)=>v?0:peers[i].reduce((bits,p)=>bits&~(1<<cells[p]),1022))
+ const steps=[0,0,0,0]
+ function place(i,n,kind){
+  cells[i]=n;masks[i]=0;steps[kind]++
+  for(const p of peers[i])masks[p]&=~(1<<n)
  }
- if(!changed)return Infinity
+ solving:while(cells.includes(0)){
+  for(let i=0;i<81;i++){
+   const m=masks[i]
+   if(!cells[i]&&!m)return null
+   if(m&&!(m&(m-1))){place(i,Math.log2(m),0);continue solving}
+  }
+  for(const u of units)for(let n=1;n<=9;n++){
+   const f=u.filter(i=>masks[i]&(1<<n))
+   if(f.length===1){place(f[0],n,1);continue solving}
+  }
+  // Locked candidates along an intersection of two units.
+  for(const u of units)for(let n=1;n<=9;n++){
+   const bit=1<<n,f=u.filter(i=>masks[i]&bit)
+   if(f.length<2||f.length>3)continue
+   for(const v of units){
+    if(v===u||!f.every(i=>v.includes(i)))continue
+    const targets=v.filter(i=>!u.includes(i)&&(masks[i]&bit))
+    if(targets.length){
+     targets.forEach(i=>masks[i]&=~bit);steps[2]++;continue solving
+    }
+   }
+  }
+  // Two cells with the same pair reserve both digits within the unit.
+  for(const u of units)for(const i of u){
+   const m=masks[i],rest=m&(m-1)
+   if(!rest||(rest&(rest-1))||u.filter(j=>masks[j]===m).length!==2)continue
+   const targets=u.filter(j=>masks[j]!==m&&(masks[j]&m))
+   if(targets.length){
+    targets.forEach(j=>masks[j]&=~m);steps[3]++;continue solving
+   }
+  }
+  return null
  }
- return hidden
+ if(units.some(u=>new Set(u.map(i=>cells[i])).size!==9))return null
+ const [direct,hidden,locked,pairs]=steps
+ // Skip the gap between the gentler boards and the existing expert tier.
+ let level=-1
+ if(pairs||locked>2||hidden>12)level=3
+ else if(!locked&&hidden===1&&direct===38)level=2
+ else if(!locked&&!hidden)level=direct===36?1:direct===34?0:-1
+ return {sol:cells,steps,level}
 }
+// Verified seed puzzles, randomized by digit, row, column and transposition.
+const patterns=[
+ [
+  "123456780056080123789100050234007091567801234000200060040078000070002300902045670",
+  "120456789050009120080003056204567091567890034800030500340608010070900040002305678",
+  "120450080056700023789003406034567091567800004001230567340008910078002345000000608",
+  "003456789406089023780023456204500000560000204891230507045070010000912040012005608",
+  "003006089456000100789023406234060801500090004091234507340600910078910045002045670",
+  "023006709056709023789000450000000000500891004801204567345008912678912005012040608",
+  "023006080456789100009100056234500890567801030891030007300008002070002340912340678",
+  "003450780456080023000023456230507090067890230891004567345000902008012340010005070",
+  "000006709406789023009120400030567891067001204000200507300078912678912045900305070",
+  "000456780456009100700120406234067890567891000091230507340600910070012045000340008"
+ ],
+ [
+  "000006789406089020789120056204067001500890030801030500045078902070912005902305600",
+  "123450700006000023789120000204067891507091200800030567340008000670002040912305078",
+  "120056089056789000780103450000567000067890204800034060340608012600012040912005600",
+  "100406089406080003780003056030507090500001204090204567345670012070900005002345678",
+  "123056000000709123009123056030567891500001004091204000340678910070010305910300600",
+  "003406000006080023709100050230067891567801200090034507040670002608910005912305608",
+  "000056780400089123789100050034000090060001204891234067040608910670910300900305078",
+  "020406780450700023780000450204567000000891204090230507345070012608912000910045008",
+  "103406000050009023780003056204007801507090230890234000005670912678012300010005678",
+  "100400780050789120080120456000007091507090004800230567345000910600902305912005670"
+ ],
+ [
+  "103450780456700003000123400200060001060801230001234000005600900608912340010305608",
+  "020450089406709000080023450234507000067000034091230067005000910670902040902345000",
+  "120056700006000123700123006000007890560001030091000567005678010678000345012000678",
+  "020450789006780003709020050234507000500801204000004567000070912670912340002045000",
+  "003050700000709020789123000234507001500090200000234007345000002678010305900345678",
+  "020456709406789000700103406004060090000891234800030007040608012078002040910045600",
+  "123450080006009020780103000234500891000890200801204567300008902078910300902040000",
+  "100406089456700020009020456004007890067090234001230000300678910678012000000040608",
+  "023050789050789003789000406034560800500000034800004567345078000600002300900340608",
+  "123050780000700100089020056034000890507891200891200067305070000078900005912305070"
+ ],
+ [
+  "000456000050700000700023406000007091060890234800204000340070910670002000000000008",
+  "020406000400780000009100000000500001060890030800034060305078012670910300012000000",
+  "000000000400700123789000000004507000560800000091000060005070902078902000912005670",
+  "120056000000780003000000400234000800007090004891000067305600010000012340902000070",
+  "003450080450009120080000000004500801067000030090000500300600002070012000012345008",
+  "000056009406009000009123050204500091060001200000000507005670910000010000900340008"
+ ]
+]
 function newPuzzle(level){
- // Each accepted removal must still be solvable using only forced moves.
  const perm=()=>shuffled([0,1,2]).flatMap(i=>shuffled([0,1,2]).map(j=>i*3+j))
- let best,rank=-1
- for(let attempt=0;attempt<(level<2?1:5);attempt++){
- const digits=shuffled(sequence(9).map(i=>i+1)),cols=perm()
- let sol=perm().flatMap(r=>cols.map(c=>digits[(r*3+Math.floor(r/3)+c)%9]))
- let givens=sol.slice(),left=[32,41,48,54][level],rating=0
- for(let i of shuffled(sequence(81))){
- givens[i]=0;let h=rate(givens)
- if(h>[0,3,12,81][level])givens[i]=sol[i]
- else{left--;rating=h;if(!left)break}
+ const masks=patterns[level]
+ for(let attempt=0;attempt<=24;attempt++){
+  const seed=masks[Math.floor(Math.random()*masks.length)]
+  const digits=attempt===24?sequence(9).map(i=>i+1):shuffled(sequence(9).map(i=>i+1))
+  const rows=perm(),cols=perm(),flip=Math.random()<.5
+  const givens=sequence(81).map(i=>{
+   const r=rows[Math.floor(i/9)],c=cols[i%9]
+   const j=attempt===24?i:flip?9*c+r:9*r+c
+   return digits[Number(seed[j])-1]||0
+  })
+  const solved=solveLogic(givens)
+  if(!solved||solved.level!==level)continue
+  return {sol:solved.sol,givens,level,version:level===1||level===2?3:2,steps:solved.steps,cells:givens.slice(),notes:sequence(81).map(()=>[]),ms:0}
  }
- if(rating-left*2>rank||!best){best={sol,givens,level,cells:givens.slice(),notes:givens.map(()=>[]),ms:0};rank=rating-left*2}
+ throw Error('无法生成该难度的题目')
+}
+function sudokuSetup(){
+ const panel=trainingPanel('数独')
+ panel.insertAdjacentHTML('beforeend','<p class="gridRule">每行、每列、每宫都要填入 1–9，各一次。</p>')
+ const board=data.board
+ if(board){
+  const filled=board.cells.filter((v,i)=>v&&!board.givens[i]).length
+  const count=board.givens.filter(v=>!v).length
+  button('继续上次的数独',()=>sudoku(board),'primary',panel)
+  panel.insertAdjacentHTML('beforeend',`<small>${levels[board.level]} · 已填 ${filled} / ${count} 格</small>`)
  }
- return best
+ panel.insertAdjacentHTML('beforeend','<div class="puzzleLevels" role="group" aria-label="新题难度"></div>')
+ const descriptions=['直接排除','逐格排除','寻找唯一位置','组合推理']
+ levels.forEach((name,i)=>{
+  const b=button(name,()=>{
+   data.difficulty=i;save()
+   for(const other of panel.querySelectorAll('.choice'))other.setAttribute('aria-pressed',other===b)
+  },'choice',$('.puzzleLevels'))
+  b.insertAdjacentHTML('beforeend','<small>'+descriptions[i]+'</small>')
+  b.setAttribute('aria-pressed',i===data.difficulty)
+ })
+ button(board?'另开新题':'开始训练',()=>{
+  if(board&&!confirm('另开新题会替换上次的棋盘和笔记，继续吗？'))return
+  sudoku(newPuzzle(data.difficulty))
+ },board?'soft':'primary',panel)
+ panel.insertAdjacentHTML('beforeend','<small class="puzzleHint">今日练习满 5 分钟或解出一局即可完成训练。<br>退出后可继续上次的棋局。</small>')
+}
+function sudokuResult(record,previous){
+ const panel=trainingPanel('数独完成')
+ const seconds=Math.floor(record.metrics.ms/1000)
+ panel.insertAdjacentHTML('beforeend',`<p class="gridRule">${record.mode} · 81 格全部填对</p>
+ <div class="timeScore">${Math.floor(seconds/60)}<small> 分 </small>${seconds%60}<small> 秒</small></div>
+ <div class="accuracy">本局用时</div>`)
+ if(previous)panel.append(comparison(record,previous))
+ resultActions(panel,()=>sudoku(newPuzzle(data.difficulty)),'调整难度')
 }
 function sudoku(d){
- data.board=d;save()
- screen('<p>'+levels[d.level]+'</p><div class="sudoku"></div>')
- let idx=d.givens.indexOf(0),note=false,stamp=performance.now()
+ data.board=d;data.difficulty=d.level;save()
+ screen(`<div class="puzzleHead">数独 <span>· ${levels[d.level]}</span></div>
+ <div class="sudoku" role="group" aria-label="数独棋盘"></div>`)
+ play.className='puzzle searching'
+ let idx=d.selected??d.givens.indexOf(0),note=!!d.noteMode,stamp=performance.now(),visible=!document.hidden
  function paint(){
- d.cells.forEach((v,i)=>{
- let b=tiles[i];b.className='tile'+(d.givens[i]?' given':'')+(idx===i?' chosen':'')
- b.innerHTML=v||'<small>'+sequence(9).map(n=>'<span>'+(d.notes[i].includes(n+1)?n+1:'')+'</span>').join('')+'</small>'
- })
+  d.selected=idx;d.noteMode=note
+  toggle.setAttribute('aria-pressed',note)
+  toggle.textContent=note?'笔记已开':'笔记'
+  d.cells.forEach((v,i)=>{
+   const b=tiles[i]
+   b.className='tile'+(d.givens[i]?' given':'')+(idx===i?' chosen':'')
+   b.tabIndex=idx===i?0:-1
+   b.setAttribute('aria-label','第'+(Math.floor(i/9)+1)+'行第'+(1+i%9)+'格，'+(d.givens[i]?'题目数字 ':'')+(v|| (d.notes[i].length?'笔记 '+d.notes[i].join('、'):'空白')))
+   b.innerHTML=v||'<small>'+sequence(9).map(n=>'<span>'+(d.notes[i].includes(n+1)?n+1:'')+'</span>').join('')+'</small>'
+  })
  }
  function count(){
- let n=performance.now(),ms=n-stamp;stamp=n
- if(document.hidden||ms>10000)return
- if(data.practice?.day!==day()){
-  data.practiceDays??={}
-  if(data.practice?.ms)data.practiceDays[data.practice.day]=data.practice.ms
-  data.practice={day:day(),ms:data.practiceDays[day()]||0}
- }
- d.ms+=ms;data.practice.ms+=ms
+  const n=performance.now(),ms=n-stamp;stamp=n
+  if(!visible||ms>10000||ms<=0)return
+  if(data.practice?.day!==day()){
+   data.practiceDays??={}
+   if(data.practice?.ms)data.practiceDays[data.practice.day]=data.practice.ms
+   data.practice={day:day(),ms:data.practiceDays[day()]||0}
+  }
+  d.ms+=ms;data.practice.ms+=ms
  }
  function write(n){
- if(d.givens[idx])return
- if(n&&note){if(d.cells[idx])return
- let a=d.notes[idx];d.notes[idx]=a.includes(n)?a.filter(v=>v!==n):[...a,n]
- }else{d.cells[idx]=n;d.notes[idx]=[]}
- paint();save()
- if(d.cells.every((v,i)=>v===d.sol[i])){
- count();data.board=null;finish(levels[d.level]+'　用时 '+Math.floor(d.ms/60000)+' 分 '+Math.floor(d.ms/1000%60)+' 秒',levels[d.level],{ms:Math.round(d.ms)})
+  if(d.givens[idx])return
+  if(n&&note){
+   if(d.cells[idx])return
+   const a=d.notes[idx]
+   d.notes[idx]=a.includes(n)?a.filter(v=>v!==n):[...a,n]
+  }else{d.cells[idx]=n;d.notes[idx]=[]}
+  count()
+  if(d.cells.every((v,i)=>v===d.sol[i])){
+   data.board=null
+   finish(levels[d.level]+'　用时 '+Math.floor(d.ms/60000)+' 分 '+Math.floor(d.ms/1000%60)+' 秒',levels[d.level],{ms:Math.round(d.ms),steps:d.steps},d.version??(d.steps?2:1))
+   return
+  }
+  paint();save()
  }
- }
- const tiles=sequence(81).map(i=>{let b=button('',()=>{idx=i;paint()},'tile',$('.sudoku'));b.setAttribute('aria-label','第'+(Math.floor(i/9)+1)+'行第'+(1+i%9)+'格');return b})
- let r=row();r.classList.add('pad')
+ const tiles=sequence(81).map(i=>button('',()=>{idx=i;paint()},'tile',$('.sudoku')))
+ const r=row();r.classList.add('pad')
  for(let i=1;i<=9;i++)button(i,()=>write(i),'pick',r)
- let tools=row(),toggle=button('笔记',()=>{note=!note;toggle.setAttribute('aria-pressed',note)},'pick',tools)
+ const tools=row();tools.classList.add('puzzleTools')
+ const toggle=button('笔记',()=>{note=!note;paint();save()},'pick',tools)
  button('清除',()=>write(0),'pick',tools)
- button('重新开始',()=>{if(confirm('清空填写内容和笔记，重新开始本题？')){d.cells=d.givens.slice();d.notes=d.cells.map(()=>[]);d.ms=0;stamp=performance.now();paint();save()}},'pick',tools)
+ button('重新开始',()=>{
+  count()
+  if(confirm('清空填写内容和笔记，重新开始本题？')){
+   d.cells=d.givens.slice();d.notes=d.cells.map(()=>[]);d.ms=0
+   idx=d.givens.indexOf(0);note=false;paint();save()
+  }
+  stamp=performance.now()
+ },'pick',tools)
  function keypress(e){
- const shift={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key]
- if(shift){e.preventDefault();idx=Math.min(80,Math.max(0,idx+shift));paint()}
- if(/^[1-9]$/.test(e.key))write(+e.key)
- if(['Backspace','Delete'].includes(e.key))write(0)
+  if(e.altKey||e.metaKey||e.ctrlKey)return
+  const shift={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key]
+  if(shift){
+   e.preventDefault()
+   const dest=idx+shift
+   if(dest<0||dest>80||Math.abs(shift)===1&&Math.floor(dest/9)!==Math.floor(idx/9))return
+   idx=dest;paint();tiles[idx].focus({preventScroll:true})
+  }
+  if(/^[1-9]$/.test(e.key))write(+e.key)
+  if(['Backspace','Delete'].includes(e.key)){e.preventDefault();write(0)}
  }
- function vis(){stamp=performance.now();save()}
- addEventListener('keydown',keypress);document.addEventListener('visibilitychange',vis)
- let timer=setInterval(()=>{count();save()},2000)
- cleanup=()=>{clearInterval(timer);count();save();removeEventListener('keydown',keypress);document.removeEventListener('visibilitychange',vis)}
+ function vis(){count();visible=!document.hidden;save()}
+ function flush(){count();save()}
+ addEventListener('keydown',keypress);document.addEventListener('visibilitychange',vis);addEventListener('pagehide',flush)
+ const timer=setInterval(()=>{if(visible)flush()},2000)
+ cleanup=()=>{
+  clearInterval(timer)
+  if(data.board===d)flush()
+  removeEventListener('keydown',keypress);document.removeEventListener('visibilitychange',vis);removeEventListener('pagehide',flush)
+ }
  paint()
 }
