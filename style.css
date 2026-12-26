@@ -156,3 +156,58 @@ dialog:has(.growth) h2{margin:0}
 }
 
 @media(max-width:375px){.brand svg{width:10vw}.slogan{font-size:2.75vw}h1{font-size:5vw}nav{gap:8px}#records{font-size:13px}}
+
+/* Schulte setup and results share the observatory backdrop. */
+#play.schulte{position:relative;isolation:isolate;gap:12px;padding:64px 3vw 20px;color:#fff1d8}
+.schulte .bar{align-items:center;top:14px;z-index:1;color:#e4e6f7;font-size:15px}
+.schulte #back{min-height:40px}
+.schulte #back:hover{color:#ffd290}
+#play.lounge{align-items:flex-start;padding-left:10vw;background:#101832}
+.loungeSky,.lounge:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 32%;z-index:-2}
+.lounge:before{content:"";background:linear-gradient(90deg,#07112beb,#07132b9c 38%,transparent 72%),linear-gradient(#070d2091,transparent 17%,transparent 76%,#08122c5c);z-index:-1}
+.lounge .bar span{visibility:hidden}
+.gridPanel{width:min(436px,94vw);padding:26px 30px 24px;border-radius:26px;border:1px solid #ffc88354;background:linear-gradient(145deg,#192747e8,#0c152bee);box-shadow:0 24px 68px #03081661,inset 0 1px #fff5dd14;backdrop-filter:blur(14px)}
+.orbitMark{display:flex;align-items:center;justify-content:center;gap:12px;line-height:1;font-size:24px;color:#ffd89d;text-shadow:0 0 14px #ffb348}
+.orbitMark:before,.orbitMark:after{content:"";width:26%;height:1px;background:linear-gradient(90deg,transparent,#f1c487)}
+.orbitMark:after{transform:rotate(180deg)}
+#play .gridPanel h2{margin:12px 0 6px;letter-spacing:.09em}
+#play .gridRule{font-size:15px;color:#ced7ed;margin-bottom:24px}
+.gridOption{display:flex;align-items:center;gap:7px;font-size:15px}
+.gridOption+.gridOption{margin-top:14px}
+.gridOption span{margin-right:10px;color:#ced7ed}
+.choice{flex:1;min-height:46px;border-radius:12px;border:1px solid #8295bc55;color:#dce2f2;background:#0d19338c}
+.choice:hover{border-color:#ffdc9a}
+.choice[aria-pressed=true]{box-shadow:inset 0 0 16px #ffbc5a12;background:#46354485;border-color:#f6cb86;color:#ffdc9e;font-weight:600}
+.gridPanel .primary{width:100%;margin:24px 0 10px;min-height:50px;border-radius:14px;background:linear-gradient(105deg,#f6bf79,#ffe5b7 50%,#f6c17d);box-shadow:0 5px 22px #ffae5b1a}
+.gridPanel .primary:hover{filter:brightness(1.08)}
+.gridPanel small{font-size:13px;color:#c0cbe3}
+.gridPanel .soft{padding:6px 10px;font-size:14px}
+.timeScore{font:normal 60px/1 Georgia,serif;color:#ffda96;text-shadow:0 0 24px #ffc56836;font-variant-numeric:tabular-nums}
+.timeScore small{font:18px system-ui;color:#ffda96}
+.accuracy{margin:10px 0 20px;font-size:16px}
+.gridStats{display:grid;grid-template-columns:1fr 1fr;padding:12px 0;border-block:1px solid #ffffff20;font-size:13px;color:#b7c2dd}
+.gridStats div+div{border-left:1px solid #ffffff20}
+.gridStats strong{display:block;color:#ffecd4;font-size:18px}
+#play .gridPanel .comparison{margin-top:14px;width:100%;padding:9px}
+#play.searching{background:radial-gradient(ellipse at 50% 45%,#203358,#0a1228 82%);padding:56px 0 8px;gap:14px}
+.gridPrompt{letter-spacing:.08em;font-size:18px}
+.gridPrompt span{color:#f2c688;padding:0 6px}
+.searching .grid{width:min(94vw,calc(100svh - 172px),660px);min-width:min(94vw,300px);gap:clamp(3px,.6vmin,6px);padding:clamp(5px,1vmin,10px);border:1px solid #f2c78a69;background:#09142a;border-radius:18px;box-shadow:0 14px 65px #030a1c65;container-type:inline-size;grid-template-rows:repeat(var(--n),1fr)}
+.searching .square{border:1px solid #89a0c035;border-radius:clamp(5px,1vmin,10px);font:500 clamp(16px,calc(43cqw / var(--n)),40px)/1 system-ui;font-variant-numeric:tabular-nums;background:#172640;color:#fff2d9;user-select:none;-webkit-tap-highlight-color:transparent}
+.searching .square:hover{box-shadow:none}
+@media(hover:hover){.searching .square:hover{border-color:#f4cf91}}
+.gridFeedback{height:24px;font-size:15px;color:#ffb59e}
+@media(max-width:900px),(max-aspect-ratio:6/5){
+ #play.lounge{align-items:center;padding:62px 0 24px}
+ .lounge:before{background:#08152b66}
+ .gridPanel{padding:22px clamp(12px,5vw,28px)}
+ .gridOption{gap:5px;font-size:14px}
+ .gridOption span{margin-right:3px}
+}
+@media(max-height:530px){
+ #play.searching{padding:4px 0;gap:4px}
+ .searching .bar{right:auto;left:2%;top:3px;font-size:13px}
+ .searching .bar span{display:none}
+ .searching .grid{width:min(94vw,calc(100svh - 68px));min-width:0}
+ .gridPrompt{font-size:15px}
+}

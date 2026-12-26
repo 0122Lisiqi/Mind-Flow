@@ -1,12 +1,23 @@
 'use strict'
 const names=['舒尔特方格','Stroop 训练','数独','听觉训练','视觉训练']
 const goals=['专注力','记忆力','反应速度','逻辑推理','抑制控制']
-const rules=['依次点击数字，点过的数字不会消失。','只回答字体颜色，忽略文字含义。限时 60 秒。','让每行、每列、每个九宫格都含有 1 至 9。','听完一串数字，再从最后一位倒着输入。共 12 题。','忽略字号按数值降序点击，或忽略词义判断实际动作。共 20 题。']
+const rules=['在 5×5 方格中依次点击数字，点过的数字不会消失。','只回答字体颜色，忽略文字含义。限时 60 秒。','让每行、每列、每个九宫格都含有 1 至 9。','听完一串数字，再从最后一位倒着输入。共 12 题。','忽略字号按数值降序点击，或忽略词义判断实际动作。共 20 题。']
 const play=$('#play'),modal=$('#modal')
 const key='mindflow.moon.1'
 const day=()=>new Date().toLocaleDateString('sv-SE')
-let data={targets:[0,1,2],history:[],less:matchMedia('(prefers-reduced-motion: reduce)').matches,board:null,grid:5,rainbow:false,reverse:false,difficulty:0}
-try{Object.assign(data,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
+let data={targets:[0,1,2],history:[],less:matchMedia('(prefers-reduced-motion: reduce)').matches,board:null,rainbow:false,reverse:false,difficulty:0}
+function loadProgress(){
+ let stored
+ try{stored=JSON.parse(localStorage.getItem(key))}catch{return}
+ if(!stored||typeof stored!=='object'||Array.isArray(stored))return
+ if(stored.history!=null&&!Array.isArray(stored.history))return
+ Object.assign(data,stored)
+ const count=data.history.length
+ data.history=data.history.filter(x=>x.i!==0||/^5\s*[×xX]\s*5(?!\d)/.test(String(x.mode||x.result||'').trim()))
+ const changed=Object.hasOwn(stored,'grid')||count!==data.history.length
+ delete data.grid
+ if(changed)save()
+}
 let hide
 function notify(msg){$('#notice').textContent=msg;clearTimeout(hide);hide=setTimeout(()=>$('#notice').textContent='',3500)}
 function save(){
@@ -26,6 +37,7 @@ function save(){
   return false
  }
 }
+loadProgress()
 stage.less(data.less)
 const sequence=n=>Array.from({length:n},(_,i)=>i)
 function shuffled(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -130,7 +142,7 @@ function comparison(record,previous){
  const box=document.createElement('div')
  box.className='comparison'
  const title=document.createElement('div')
- title.textContent=record.mode+' · '+(previous?'与上次同模式对比':'首次记录该模式的分项成绩')
+ title.textContent=modeLabel(record)+' · '+(previous?'与上次同模式对比':'首次记录该模式的分项成绩')
  box.append(title)
  const table=document.createElement('table')
  const row=(values,header=false)=>{
@@ -248,7 +260,7 @@ function weekDetails(weeks,axis,history,openDay){
   const box=document.createElement('details')
   box.className='comparison'
   const label=document.createElement('summary')
-  label.textContent=names[x.i]+' · '+x.mode
+  label.textContent=names[x.i]+' · '+modeLabel(x)
   box.append(label)
   const table=document.createElement('table')
   const add=values=>{
@@ -302,15 +314,16 @@ function records(){
  const sources=[[0,1,2,4],[3],[0,1,4],[2],[1,4]]
  const practice={...data.practiceDays}
  if(data.practice?.ms)practice[data.practice.day]=data.practice.ms
- const history=data.history.slice().reverse()
+ const history=data.history.slice()
  const dates=new Set([...Object.keys(practice),...history.map(x=>x.day)])
  const prior=new Map(),latest=new Map()
- for(const item of data.history){
+ for(const item of history){
   if(item.version!==1||!item.metrics)continue
   const id=seriesKey(item)
   prior.set(item,latest.get(id));latest.set(id,item)
  }
- const mode=x=>x.mode||(x.i===3?'倒序 12 题':x.i===4?'交替 20 题':x.result.split('　')[0])
+ history.reverse()
+ const mode=x=>x.i===0?modeLabel(x):x.mode||(x.i===3?'倒序 12 题':x.i===4?'交替 20 题':x.result.split('　')[0])
  show('训练雷达图',`<section class="growth">
  <p>练习 ${dates.size} 天　·　完成 ${history.length} 局</p>
  <details><summary>今日训练 · ${plan().filter(done).length}/${plan().length}</summary>${plan().map(i=>'<p>'+(done(i)?'✦　':'◇　')+names[i]+'</p>').join('')}</details>
@@ -350,7 +363,7 @@ function records(){
     const p=document.createElement(prior.has(x)?'details':'div')
     p.className='record'
     const label=document.createElement(prior.has(x)?'summary':'div')
-    label.textContent=x.day+'　'+names[x.i]+(prior.has(x)?'　· 详情':'')+'\n'+x.result
+    label.textContent=x.day+'　'+names[x.i]+(prior.has(x)?'　· 详情':'')+'\n'+(x.i===0?gridLabel(x.result):x.result)
     p.append(label)
     if(prior.has(x))p.addEventListener('toggle',()=>{
      if(p.open&&p.children.length===1)p.append(comparison(x,prior.get(x)))
@@ -410,20 +423,14 @@ function exit(){
  cleanup();cleanup=()=>{};play.hidden=true;play.replaceChildren();refresh();stage.back(won);won=false;scrollTo(0,0)
 }
 function screen(markup=''){
+ play.className=''
  play.innerHTML='<div class="bar"><button id="back">← 返回首页</button><span>'+names[current]+'</span></div>'+markup
  $('#back').onclick=exit;scrollTo(0,0)
 }
 function setup(){
  cleanup();cleanup=()=>{}
+ if(current===0)return gridSetup()
  screen('<div class="crest">'+icon(current)+'</div><h2>'+names[current]+'</h2><p>'+rules[current]+'</p>')
- if(current===0){
- const select=(prop,values,labels)=>{
- let r=row();values.forEach((v,j)=>{
- let b=button(labels[j],()=>{data[prop]=v;save();setup()},'pick',r);b.setAttribute('aria-pressed',data[prop]===v)
- })
- }
- select('grid',[5,6,7],['5 × 5','6 × 6','7 × 7']);select('rainbow',[false,true],['单色','多色']);select('reverse',[false,true],['正序','倒序'])
- }
  if(current===1){
  play.insertAdjacentHTML('beforeend','<p class="note">语音识别需要麦克风，浏览器可能将音频发送至在线识别服务。</p>')
  button('语音开始',()=>stroop(true),'primary');button('点击作答',()=>stroop(false));return
@@ -447,31 +454,135 @@ function finish(result,mode,metrics){
  const previous=data.history.findLast(x=>x.metrics&&seriesKey(x)===seriesKey(record))
  data.history.push(record)
  if(before!=null&&next()==null)won=true
- save();screen('<div class="crest">'+icon(current)+'</div><h2>训练完成</h2><p>'+result+'</p>')
+ save()
+ if(current===0)return gridResult(record,previous)
+ screen('<div class="crest">'+icon(current)+'</div><h2>训练完成</h2><p>'+result+'</p>')
  play.append(comparison(record,previous))
  if(daily&&next()!=null)button('下一项 · '+names[next()],()=>{current=next();setup()},'primary')
  button('再来一局',setup);button('返回观星台',exit)
 }
+const gridSize=5
+const gridLevels=['经典单色','彩色挑战']
+// Preserve the original key for comparisons with existing 5×5 sessions.
+function gridLabel(text){
+ return text.replace(/^5×5 (正序|倒序)(单色|多色)/,(_,order,color)=>
+  '5×5 · '+gridLevels[Number(color==='多色')]+' · '+order)
+}
+function modeLabel(x){
+ return x.i===0?gridLabel(x.mode||x.result.split('　')[0]):x.mode
+}
+function gridMode(){
+ return '5×5 '+(data.reverse?'倒序':'正序')+(data.rainbow?'多色':'单色')
+}
+function gridHistory(mode){
+ return data.history.filter(x=>x.i===0&&x.version===1&&x.mode===mode&&x.metrics)
+}
+function gridPanel(title){
+ screen()
+ play.className='schulte lounge'
+ const sky=$('.sky').cloneNode()
+ sky.className='loungeSky'
+ play.prepend(sky)
+ const panel=document.createElement('section')
+ panel.className='gridPanel'
+ panel.innerHTML='<div class="orbitMark">✦</div><h2>'+title+'</h2>'
+ play.append(panel)
+ return panel
+}
+function gridSetup(){
+ const panel=gridPanel(names[0])
+ const hint=document.createElement('small')
+ const rule=document.createElement('p')
+ rule.className='gridRule'
+ rule.setAttribute('aria-live','polite')
+ panel.append(rule)
+ function describe(){
+  const end=gridSize**2
+  hint.textContent=data.rainbow?'忽略颜色，按数字顺序点击。结束后显示用时。':'点过的数字会保留，结束后显示用时。'
+  rule.textContent='5×5 方格 · 从 '+(data.reverse?end:1)+' 到 '+(data.reverse?1:end)+'，'+(data.reverse?'由大到小':'由小到大')+'依次点击。'
+ }
+ function option(title,prop,values,labels){
+  const group=document.createElement('div')
+  group.className='gridOption'
+  group.setAttribute('role','group')
+  group.setAttribute('aria-label',title)
+  group.innerHTML='<span>'+title+'</span>'
+  panel.append(group)
+  values.forEach((value,j)=>{
+   const b=button(labels[j],()=>{
+    data[prop]=value
+    for(const other of group.querySelectorAll('button'))other.setAttribute('aria-pressed',other===b)
+    describe();save()
+   },'choice',group)
+   b.setAttribute('aria-pressed',data[prop]===value)
+  })
+ }
+ describe()
+ option('训练难度','rainbow',[false,true],gridLevels)
+ option('寻找顺序','reverse',[false,true],['正序','倒序'])
+ button('开始训练',schulte,'primary',panel)
+ panel.append(hint)
+}
+function gridResult(record,previous){
+ const panel=gridPanel('训练完成')
+ const {ms,errors}=record.metrics
+ const attempts=gridHistory(record.mode),recent=attempts.slice(-5)
+ const clean=attempts.filter(x=>!x.metrics.errors)
+ const best=clean.reduce((t,x)=>Math.min(t,x.metrics.ms),Infinity)
+ const seconds=v=>(v/1000).toFixed(2)
+ const avg=recent.reduce((total,x)=>total+x.metrics.ms,0)/recent.length
+ panel.insertAdjacentHTML('beforeend',`
+  <p class="gridRule">${modeLabel(record)}</p>
+  <div class="timeScore">${seconds(ms)} <small>秒</small></div>
+  <div class="accuracy">${errors?'点错 '+errors+' 次':'✦ 全程零失误'}</div>
+  <div class="gridStats">
+   <div>零失误最佳<strong>${clean.length?seconds(best)+' 秒':'待达成'}</strong></div>
+   <div>近 ${recent.length} 局平均<strong>${seconds(avg)} 秒</strong></div>
+  </div>`)
+ if(previous)panel.append(comparison(record,previous))
+ const following=daily?next():null
+ if(following!=null)button('下一项 · '+names[following],()=>{current=following;setup()},'primary',panel)
+ else button('再来一局',schulte,'primary',panel)
+ const actions=row(panel)
+ if(following!=null)button('再来一局',schulte,'soft',actions)
+ button('调整模式',setup,'soft',actions)
+ button('返回观星台',exit,'soft',actions)
+}
 function schulte(){
- const n=data.grid,vals=shuffled(sequence(n*n)),step=data.reverse?-1:1
+ const n=gridSize,vals=shuffled(sequence(n*n)),step=data.reverse?-1:1
+ const mode=gridMode()
  let target=data.reverse?n*n:1,errors=0
- screen('<p>从 '+target+' 开始，按'+(step>0?'升':'降')+'序点击</p><div class="grid"></div>')
- const board=$('.grid');board.style.setProperty('--n',n)
+ screen(`<p class="gridPrompt">${step>0?'从小到大':'从大到小'} <span>·</span> ${target} → ${step>0?n*n:1}</p>
+ <div class="grid" role="group" aria-label="舒尔特方格"></div>
+ <div class="gridFeedback" role="status"></div>`)
+ play.className='schulte searching'
+ const board=$('.grid'),feedback=$('.gridFeedback')
+ board.style.setProperty('--n',n)
+ let warning
+ cleanup=()=>clearTimeout(warning)
+ const colors=['#ffc476','#94e1fa','#ff9eb3','#b8eb94','#d3b3ff','#fff29f']
+ const palette=shuffled(vals.map((_,j)=>colors[j%colors.length]))
+ for(const [index,v] of vals.entries()){
+  const b=button(v+1,()=>{
+   const good=v+1===target
+   b.animate([{background:good?'#367965':'#984459'},{background:'#172640'}],280)
+   clearTimeout(warning)
+   feedback.textContent=''
+   if(!good){
+    errors++
+    feedback.textContent='顺序不对，再找找'
+    warning=setTimeout(()=>feedback.textContent='',950)
+    return
+   }
+   b.disabled=true;target+=step
+   if(target<1||target>n*n){
+    const ms=Math.round(performance.now()-start)
+    finish(mode+'　'+(ms/1000).toFixed(2)+' 秒　错误 '+errors+' 次',mode,{ms,errors})
+   }
+  },'square',board)
+  if(data.rainbow)b.style.color=palette[index]
+ }
  const start=performance.now()
- for(let v of vals){
- let b=button(v+1,()=>{
- const good=v+1===target
- b.animate([{background:good?'#539e94':'#bf394f'},{background:'transparent'}],310)
- if(!good){errors++;return}
- b.disabled=true;target+=step
- if(target<1||target>n*n){
-  const mode=n+'×'+n+' '+(data.reverse?'倒序':'正序')+(data.rainbow?'多色':'单色')
-  const ms=Math.round(performance.now()-start)
-  finish(mode+'　'+(ms/1000).toFixed(2)+' 秒　错误 '+errors+' 次',mode,{ms,errors})
- }
- },'square',board)
- if(data.rainbow)b.style.color='hsl('+Math.floor(360*Math.random())+' 90% 77%)'
- }
 }
 function stroop(voice){
  const palette=['#ff4545','#418cff','#36ce71','#fff238','#ff932e','#b777ff','#ff88bb','#fff'],words=[...'红蓝绿黄橙紫粉白']

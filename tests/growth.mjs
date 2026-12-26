@@ -24,15 +24,15 @@ async function exercise(){
   performance.now=()=>now
   play.hidden=false
   data.history=[{day:day(),i:0,result:'5×5 正序单色　旧成绩'}]
-  for(const n of [5,6,5]){
-   data.grid=n
+  for(const color of [false,true,false]){
+   data.rainbow=color
    schulte()
    const buttons=all('.square').sort((a,b)=>a.textContent-b.textContent)
    buttons[1].click()
    now+=5000
    buttons.forEach(b=>b.click())
    check(last().metrics.errors===1&&last().metrics.ms===5000,'grid metrics')
-   check($('.comparison').textContent.includes('上次')===(data.history.length===4),'grid grouping')
+   check(Boolean($('.comparison')?.textContent.includes('上次'))===(data.history.length===4),'grid grouping')
   }
   current=1
   const interval=window.setInterval
@@ -107,6 +107,56 @@ async function exercise(){
   check($('#dateInfo').textContent.startsWith(earlier)&&all('.record').length===1,'prior period drilldown')
   $('.filters button').click()
   check(all('.record').length===9&&!$('#weekDetails details'),'reset')
+  modal.close()
+  current=0
+  const kept=[{day:day(),i:0,result:'5×5 正序单色　旧成绩'},last()]
+  const unsupported=[6,7].map((n,j)=>{
+   const size=n+'×'+n
+   return {i:0,day:day(),...(j?{mode:size+' 倒序多色'}:{}),result:size+' 测试'}
+  })
+  localStorage.setItem(key,JSON.stringify({...data,grid:7,history:[...kept,...unsupported]}))
+  loadProgress()
+  const cleaned=JSON.parse(localStorage.getItem(key))
+  check(!('grid' in cleaned)&&JSON.stringify(cleaned.history)===JSON.stringify(kept),'persist only supported records')
+  loadProgress()
+  check(data.history.length===2,'idempotent cleanup')
+  data.history=[]
+  const n=5
+  for(const color of [false,true])for(const reverse of [false,true]){
+   setup()
+   const groups=all('.gridOption')
+   check(groups.length===2&&all('.choice').length===4,'fixed size')
+   for(const [j,index] of [+color,+reverse].entries())groups[j].querySelectorAll('button')[index].click()
+   check($('.gridRule').textContent.includes(reverse?'从 '+n*n+' 到 1':'从 1 到 '+n*n),'instructions')
+   $('.gridPanel .primary').click()
+   const tiles=all('.square').sort((a,b)=>(reverse?-1:1)*(a.textContent-b.textContent))
+   check(tiles.length===n*n&&new Set(tiles.map(b=>b.textContent)).size===n*n,'numbers')
+   check(Boolean(tiles[0].style.color)===color,'palette')
+   check($('.grid').scrollWidth<=$('.grid').clientWidth+1,'grid width')
+   now+=13000
+   tiles.forEach(b=>b.click())
+   check(last().metrics.errors===0&&last().metrics.ms===13000,'clean finish')
+   check(!$('.comparison')&&$('.gridStats').textContent.includes('13.00 秒'),'unique mode')
+  }
+  check(new Set(data.history.map(x=>x.mode)).size===4,'four modes')
+  records()
+  check(all('.record').length===4&&$('#entries').textContent.includes('经典单色'),'only current modes visible')
+  modal.close()
+  $('.gridPanel .primary').click()
+  const again=all('.square').sort((a,b)=>b.textContent-a.textContent)
+  again[1].click()
+  check($('.gridFeedback').textContent&&!again[1].disabled,'mistake')
+  now+=9000
+  again.forEach(b=>b.click())
+  check($('.gridStats').textContent.includes('13.00 秒')&&$('.gridStats').textContent.includes('11.00 秒'),'clean best and mean')
+  $('.gridPanel .soft').click()
+  check(all('.choice[aria-pressed=true]').map(b=>b.textContent).join()==='彩色挑战,倒序','remember settings')
+  daily=true
+  data.targets=[0,1,2]
+  $('.gridPanel .primary').click()
+  all('.square').sort((a,b)=>b.textContent-a.textContent).forEach(b=>b.click())
+  $('.gridPanel .primary').click()
+  check(current===1&&!play.classList.contains('schulte')&&$('#play h2').textContent===names[1],'daily handoff')
   document.body.textContent='GROWTH_PASS'
  }catch(e){document.body.textContent='GROWTH_FAIL '+e.stack}
 }
