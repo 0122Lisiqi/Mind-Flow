@@ -61,9 +61,6 @@ dialog p,.note{font-size:15px;color:#d8dbee}.record{padding:10px 0;border-top:1p
 #word{font-weight:bold;font-size:clamp(92px,16vw,180px);line-height:1.2}
 progress{width:min(460px,80vw);height:5px;accent-color:#ffe2ae}
 #mic{min-height:36px;font-size:15px;max-width:430px}
-.digits{width:min(680px,92vw);flex-wrap:nowrap;align-items:center;min-height:250px}
-.digit{width:23%;position:relative;border-radius:9px}
-.motion{font-size:clamp(36px,8vw,88px);padding:55px 0}
 .act0{animation:up 1.6s linear infinite}.act1{animation:up 1.6s linear infinite reverse}.act2{animation:spin 3s linear infinite}
 @keyframes up{from{transform:scale(.5)}to{transform:scale(1.4)}}@keyframes spin{to{transform:rotate(360deg)}}
 .sudoku{--n:9;gap:0;border:2px solid #d4ba93;width:min(94vw,59vh,540px)}
@@ -157,10 +154,10 @@ dialog:has(.growth) h2{margin:0}
 @media(max-width:375px){.brand svg{width:10vw}.slogan{font-size:2.75vw}h1{font-size:5vw}nav{gap:8px}#records{font-size:13px}}
 
 /* Schulte setup and results share the observatory backdrop. */
-#play:is(.schulte,.inkGame,.puzzle,.ear){position:relative;isolation:isolate;gap:12px;padding:64px 3vw 20px;color:#fff1d8}
-:is(.schulte,.inkGame,.puzzle,.ear) .bar{align-items:center;top:14px;z-index:1;color:#e4e6f7;font-size:15px}
-:is(.schulte,.inkGame,.puzzle,.ear) #back{min-height:40px}
-:is(.schulte,.inkGame,.puzzle,.ear) #back:hover{color:#ffd290}
+#play:is(.schulte,.inkGame,.puzzle,.ear,.vision){position:relative;isolation:isolate;gap:12px;padding:64px 3vw 20px;color:#fff1d8}
+:is(.schulte,.inkGame,.puzzle,.ear,.vision) .bar{align-items:center;top:14px;z-index:1;color:#e4e6f7;font-size:15px}
+:is(.schulte,.inkGame,.puzzle,.ear,.vision) #back{min-height:40px}
+:is(.schulte,.inkGame,.puzzle,.ear,.vision) #back:hover{color:#ffd290}
 #play.lounge{align-items:flex-start;padding-left:10vw;background:#101832}
 .loungeSky,.lounge:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 32%;z-index:-2}
 .lounge:before{content:"";background:linear-gradient(90deg,#07112beb,#07132b9c 38%,transparent 72%),linear-gradient(#070d2091,transparent 17%,transparent 76%,#08122c5c);z-index:-1}
@@ -220,10 +217,10 @@ dialog:has(.growth) h2{margin:0}
 #play .inkRule{font-size:16px;margin-top:18px}
 .micNote{display:block;margin:12px auto 0;max-width:330px;line-height:1.6}
 #play.inkGame.searching{background:#0e182e;gap:16px;padding:72px 12px 20px}
-.inkGame progress{appearance:none;border:none;border-radius:5px;overflow:hidden;background:#293756;width:min(86vw,480px);height:4px}
-.inkGame progress::-webkit-progress-bar{background:#293756}
-.inkGame progress::-webkit-progress-value{background:#daba85}
-.inkGame progress::-moz-progress-bar{background:#daba85}
+:is(.inkGame,.vision) progress{appearance:none;border:none;border-radius:5px;overflow:hidden;background:#293756;width:min(86vw,480px);height:4px}
+:is(.inkGame,.vision) progress::-webkit-progress-bar{background:#293756}
+:is(.inkGame,.vision) progress::-webkit-progress-value{background:#daba85}
+:is(.inkGame,.vision) progress::-moz-progress-bar{background:#daba85}
 .inkTask p{font-size:15px;letter-spacing:.18em;color:#c2cde3}
 .inkTask{margin-top:8px}
 #word{font:600 clamp(100px,22vmin,174px)/1.32 system-ui;margin-top:14px;user-select:none}
@@ -317,3 +314,43 @@ dialog:has(.growth) h2{margin:0}
  .earKeys{gap:5px}
 }
 @media(prefers-reduced-motion:reduce){.earWave.speaking path{animation:none}}
+
+/* Visual interference */
+.visionExamples{display:grid;gap:12px}
+.visionExamples>div{padding:12px 6px;border:1px solid #a7c5ff2e;background:#08132c8c;border-radius:16px}
+.visionExamples strong{color:#ffda9f;letter-spacing:.1em}
+.visionExamples span{display:block;color:#e0e8fb;font-size:14px}
+.numberExample,.moveExample{display:flex;align-items:center;justify-content:center;gap:20px;height:64px;font:30px/1 system-ui}
+.numberExample b:nth-child(1){font-size:46px}
+.numberExample b:nth-child(2){font-size:23px}
+.numberExample b:nth-child(4){font-size:36px}
+.moveExample b:only-child{animation:up 1.6s linear infinite reverse}
+#play.vision.searching{--board:min(92vw,580px);padding:58px 10px 12px;gap:clamp(6px,1.6svh,16px)}
+.visionHead,.visionChoices,#play.vision progress,.visionField{width:var(--board)}
+.visionHead{display:flex;justify-content:space-between;color:#c2d1e8;font-size:15px}
+.visionHead b{color:#ffda9f;font-weight:500}
+#play .visionRule h2{margin:8px 0 4px;font-size:clamp(22px,4svh,34px)}
+#play .visionRule p{font-size:15px;color:#c4d1e6;letter-spacing:.12em}
+.visionField{height:clamp(180px,35svh,320px);display:flex;align-items:center;justify-content:center;border-radius:24px;background:radial-gradient(ellipse,#223657,#0c1830);border:1px solid #acbfe530;box-shadow:inset 0 0 34px #03092045}
+.visionField:not(.digits){position:relative}
+.visionField:not(.digits):before{content:'';position:absolute;height:83%;aspect-ratio:1;border-radius:50%;border:1px solid #b4cdf029;box-shadow:0 0 0 9px #bfd5ff04}
+.motion{font:600 min(17vw,9svh,84px)/1.2 system-ui;letter-spacing:.04em;text-shadow:0 2px 20px #ffda9622}
+.answered .motion{animation-play-state:paused}
+.digit{width:23%;height:46%;min-width:44px;border-radius:14px;position:relative;line-height:1;font-family:system-ui;font-weight:500}
+.visionChoices{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(5px,1vw,12px);height:clamp(46px,7svh,60px)}
+#play .visionChoices .pick{padding:0;border-radius:14px;background:#ffffff08;border-color:#b3c7fa50}
+#play .visionChoices .pick:enabled:hover{border-color:#f8d397}
+.visionChoices.sorted{width:min(70vw,280px)}
+.sorted span{display:grid;place-items:center;border-bottom:2px solid #93a9c55c;font-size:24px;color:#ffe2ab}
+.vision .right:disabled{opacity:.7;color:#9de3d1;box-shadow:inset 0 0 0 1px #96d9c8}
+.vision .wrong,.vision .wrong:disabled{opacity:1;color:#ffa99f;box-shadow:inset 0 0 0 1px #ffa99f}
+.visionFeedback{height:26px;font-size:16px;color:#ffda9f}
+.visionNext{height:52px}
+@media(max-height:600px){
+ #play.vision.searching{padding:42px 10px 4px;gap:5px}
+ .vision.searching .bar{top:0}
+ .visionField{height:clamp(112px,30svh,180px)}
+ #play .visionRule h2{margin:0}
+ .visionNext{height:46px}
+ .visionNext .primary{padding-block:6px}
+}

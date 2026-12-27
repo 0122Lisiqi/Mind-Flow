@@ -1,7 +1,6 @@
 'use strict'
 const names=['舒尔特方格','Stroop 训练','数独','听觉训练','视觉训练']
 const goals=['专注力','记忆力','反应速度','逻辑推理','抑制控制']
-const rules=['在 5×5 方格中依次点击数字，点过的数字不会消失。','只回答字体颜色，忽略文字含义。限时 60 秒。','让每行、每列、每个九宫格都含有 1 至 9。','听完一串数字，再从最后一位倒着输入。共 12 题。','忽略字号按数值降序点击，或忽略词义判断实际动作。共 20 题。']
 const play=$('#play'),modal=$('#modal')
 const key='mindflow.moon.1'
 const day=()=>new Date().toLocaleDateString('sv-SE')
@@ -433,8 +432,7 @@ function setup(){
  if(current===1)return stroopSetup()
  if(current===2)return sudokuSetup()
  if(current===3)return auditorySetup()
- screen('<div class="crest">'+icon(current)+'</div><h2>'+names[current]+'</h2><p>'+rules[current]+'</p>')
- button('开始训练',()=>[schulte,stroop,sudoku,auditory,visual][current](),'primary')
+ return visualSetup()
 }
 function finish(result,mode,metrics,version=1){
  const before=next()
@@ -448,10 +446,7 @@ function finish(result,mode,metrics,version=1){
  if(current===1)return stroopResult(record,previous)
  if(current===2)return sudokuResult(record,previous)
  if(current===3)return auditoryResult(record,previous)
- screen('<div class="crest">'+icon(current)+'</div><h2>训练完成</h2><p>'+result+'</p>')
- play.append(comparison(record,previous))
- if(daily&&next()!=null)button('下一项 · '+names[next()],()=>{current=next();setup()},'primary')
- button('再来一局',setup);button('返回观星台',exit)
+ return visualResult(record,previous)
 }
 const gridSize=5
 const gridLevels=['经典单色','彩色挑战']
@@ -471,7 +466,7 @@ function gridHistory(mode){
 }
 function trainingPanel(title){
  screen()
- play.className=['schulte','inkGame','puzzle','ear'][current]+' lounge'
+ play.className=['schulte','inkGame','puzzle','ear','vision'][current]+' lounge'
  const sky=$('.sky').cloneNode()
  sky.className='loungeSky'
  play.prepend(sky)
@@ -892,41 +887,112 @@ function auditory(){
  cleanup=()=>{stop();removeEventListener('keydown',key)}
  nextQ()
 }
+function visualSetup(){
+ const panel=trainingPanel('视觉干扰训练')
+ panel.insertAdjacentHTML('beforeend',`
+  <p class="gridRule">两种任务混排，各 10 题，每题 5 分。</p>
+  <div class="visionExamples">
+   <div><strong>数字排序</strong><span>忽略字号，按数值从大到小点</span>
+    <div class="numberExample"><b>3</b><b>8</b><b>1</b><b>6</b></div>
+    <small>依次点 8 → 6 → 3 → 1</small></div>
+   <div><strong>动作判断</strong><span>忽略词义，选择文字的实际动作</span>
+    <div class="moveExample"><b>变大</b></div>
+    <small>文字正在缩小，选「变小」</small></div>
+  </div>`)
+ if(data.less){
+  $('.moveExample').innerHTML='<b>变大</b> → <small>变大</small>'
+  $('.moveExample+small').textContent='选「变小」 · 正式题目含动态文字'
+ }
+ button('开始训练',visual,'primary',panel)
+}
+function visualResult(record,previous){
+ const panel=trainingPanel('视觉训练完成')
+ const {correct,times}=record.metrics
+ const total=correct[0]+correct[1]
+ panel.insertAdjacentHTML('beforeend',`
+  <p class="gridRule">数字排序与动作判断</p>
+  <div class="timeScore">${total*5}<small> / 100 分</small></div>
+  <div class="accuracy">答对 ${total} / 20 题</div>
+  <div class="gridStats">${['数字排序','动作判断'].map((label,i)=>`
+   <div>${label}<strong>${correct[i]*10}%</strong>平均 ${(times[i]/10000).toFixed(2)} 秒 / 题</div>`).join('')}</div>`)
+ if(previous)panel.append(comparison(record,previous))
+ resultActions(panel,visual,'查看规则')
+}
 function visual(){
  let order
  do{order=shuffled(sequence(20).map(i=>i%2)).join('')}while(/000|111/.test(order))
- let q=0,s=[0,0]
- const times=[0,0]
- let started,elapsed=0
+ const correct=[0,0],times=[0,0],words=['变大','变小','旋转','静止']
+ let q=0,started,elapsed,graded
  function visibility(){
-  if(document.hidden){if(started!=null)elapsed+=performance.now()-started;started=null}
-  else started=performance.now()
+  if(graded)return
+  if(document.hidden){
+   if(started!=null)elapsed+=performance.now()-started
+   started=null
+  }else if(started==null)started=performance.now()
  }
  document.addEventListener('visibilitychange',visibility)
  cleanup=()=>document.removeEventListener('visibilitychange',visibility)
  function load(){
- if(q===20)return finish('得分 '+5*(s[0]+s[1])+'　排序 '+s[0]+'/10　动作 '+s[1]+'/10','交替 20 题',{correct:s,times})
- let type=+order[q]
- screen('<p>第 '+(q+1)+' / 20 题</p><h2>'+(type?'忽略词义，判断实际动作':'忽略字号，按数值从大到小点击')+'</h2>')
- elapsed=0;started=document.hidden?null:performance.now()
- const end=ok=>{
- times[type]+=Math.round(elapsed+(started==null?0:performance.now()-started))
- if(ok)s[type]++
- q++;play.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
- play.insertAdjacentHTML('beforeend','<p>'+(ok?'正确':'正确答案　'+solution)+'</p>')
- button(q===20?'查看成绩':'下一题',load,'primary')
- }
- let solution
- if(type){
- let words=['变大','变小','旋转','静止'],[a,b]=shuffled(sequence(4));solution=words[a]
- play.insertAdjacentHTML('beforeend','<div class="motion act'+a+'">'+words[b]+'</div>')
- let r=row();words.forEach((w,i)=>button(w,()=>end(i===a),'pick',r))
- }else{
- let vals=shuffled(sequence(9)).slice(0,4).map(i=>i+1),sizes=shuffled([5,8,13,17]),offset=shuffled([-23,12,33,-8])
- const sorted=[...vals].sort((a,b)=>b-a);solution=sorted.join(' → ')
- const r=row();r.classList.add('digits')
- vals.forEach((v,i)=>{const b=button(v,()=>{b.disabled=true;if(v!==sorted.shift())end(false);else if(!sorted.length)end(true)},'digit',r);b.style.fontSize='min('+sizes[i]+'vw,'+sizes[i]*9+'px)';b.style.top=offset[i]+'px'})
- }
+  if(q===20)return finish('得分 '+5*(correct[0]+correct[1])+'　排序 '+correct[0]+'/10　动作 '+correct[1]+'/10','交替 20 题',{correct,times})
+  const type=Number(order[q])
+  screen(`
+   <div class="visionHead"><span>第 ${q+1} / 20 题</span><b>${type?'动作判断':'数字排序'}</b></div>
+   <progress aria-label="题目进度" max="20" value="${q+1}"></progress>
+   <div class="visionRule" role="status"><h2>${type?'文字在做什么动作？':'按数值从大到小点击'}</h2>
+    <p>${type?'看动作，忽略词义':'看数值，忽略字号'}</p></div>
+   <div class="visionField"></div>
+   <div class="visionChoices"></div>
+   <div class="visionFeedback" role="status"></div>
+   <div class="visionNext"></div>`)
+  play.className='vision searching'
+  const field=$('.visionField'),choices=$('.visionChoices')
+  let solution
+  function end(ok){
+   if(graded)return
+   graded=true
+   times[type]+=Math.round(elapsed+(started==null?0:performance.now()-started))
+   if(ok)correct[type]++
+   q++
+   play.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
+   field.classList.add('answered')
+   $('.visionFeedback').textContent=ok?'回答正确　+5 分':(type?'实际动作　':'正确顺序　')+solution
+   button(q===20?'查看成绩':'下一题',load,'primary',$('.visionNext')).focus({preventScroll:true})
+  }
+  if(type){
+   const [action,word]=shuffled(sequence(4))
+   solution=words[action]
+   field.innerHTML='<div class="motion act'+action+'">'+words[word]+'</div>'
+   words.forEach((w,i)=>{
+    const b=button(w,()=>{
+     choices.children[action].classList.add('right')
+     if(i!==action)b.classList.add('wrong')
+     end(i===action)
+    },'pick',choices)
+   })
+  }else{
+   const vals=shuffled(sequence(9)).slice(0,4).map(i=>i+1)
+   const sizes=shuffled([6,10,14,18]),offsets=shuffled([-21,12,26,-9])
+   const sorted=[...vals].sort((a,b)=>b-a)
+   solution=sorted.join(' → ')
+   field.classList.add('digits')
+   choices.classList.add('sorted')
+   choices.innerHTML='<span></span>'.repeat(4)
+   let count=0
+   vals.forEach((v,i)=>{
+    const b=button(v,()=>{
+     b.disabled=true
+     const match=v===sorted[count]
+     b.classList.add(match?'right':'wrong')
+     const slot=choices.children[count++]
+     slot.textContent=v
+     if(!match){slot.classList.add('wrong');end(false)}
+     else if(count===4)end(true)
+    },'digit',field)
+    b.style.fontSize='max(20px,min('+sizes[i]+'vw,'+sizes[i]*7+'px,'+sizes[i]*.76+'svh))'
+    b.style.top=offsets[i]+'%'
+   })
+  }
+  elapsed=0;graded=false;started=document.hidden?null:performance.now()
  }
  load()
 }

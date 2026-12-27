@@ -171,11 +171,51 @@ async function exercise(){
   const hearing=last().metrics
   check(hearing.first===11&&hearing.score===12&&hearing.lengths[0].replays===1&&hearing.highest===7,'replay and difficulty')
   current=4
+  setup()
+  check($('.visionExamples')&&$('.numberExample').children.length===4,'visual setup')
+  $('#play .primary').click()
+  const missed=new Set()
+  while(missed.size<2){
+   const motion=$('.motion')
+   if(motion){
+    const options=all('.visionChoices button')
+    const actual=options[Number(motion.className.at(-1))]
+    options.find(b=>b.textContent===motion.textContent).click()
+    check(actual.classList.contains('right')&&$('.visionFeedback').textContent.includes(actual.textContent),'word distractor')
+   }else{
+    const sorted=all('.digit').sort((a,b)=>b.textContent-a.textContent)
+    sorted[0].click()
+    check($('.sorted span').textContent===sorted[0].textContent&&!$('.visionNext button'),'partial sort')
+    sorted[2].click()
+    check($('.visionFeedback').textContent.includes(sorted.map(b=>b.textContent).join(' → ')),'sort correction')
+   }
+   check($('.wrong')&&!$('.visionChoices button:enabled,.digit:enabled'),'locked after mistake')
+   missed.add(Boolean(motion))
+   $('#play .primary').click()
+  }
+  setup()
   const store=Storage.prototype.setItem
   Storage.prototype.setItem=()=>{throw Error('storage unavailable')}
-  visual()
+  $('#play .primary').click()
+  let order=''
   for(let i=0;i<20;i++){
+   if(i===0){
+    Object.defineProperty(document,'hidden',{value:true,configurable:true})
+    document.dispatchEvent(new Event('visibilitychange'))
+    now+=4000
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+   }
    const motion=$('.motion')
+   order+=motion?'1':'0'
+   check(!/000|111/.test(order),'no triple')
+   if(motion){
+    check(motion.textContent!==all('.visionChoices button')[+motion.className.at(-1)].textContent,'word differs from action')
+    check((getComputedStyle(motion).animationName==='none')===motion.classList.contains('act3'),'motion active')
+   }else{
+    check(new Set(all('.digit').map(b=>b.textContent)).size===4&&new Set(all('.digit').map(b=>getComputedStyle(b).fontSize)).size===4,'distinct stimuli')
+   }
+   check(play.scrollWidth<=innerWidth&&$('.visionNext').getBoundingClientRect().bottom-play.getBoundingClientRect().top<=innerHeight,'visual layout')
    now+=motion?900:2000
    if(motion)all('#play .pick')[+motion.className.at(-1)].click()
    else all('.digit').sort((a,b)=>b.textContent-a.textContent).forEach(b=>b.click())
@@ -183,7 +223,7 @@ async function exercise(){
    $('#play .primary').click()
   }
   check(last().metrics.times.join()==='20000,9000'&&last().metrics.correct.join()==='10,10','visual timing')
-  check($('#saveWarning')&&$('#play .comparison')&&data.history.length===8,'unsaved result')
+  check($('#saveWarning')&&$('.vision .timeScore').textContent.startsWith('100')&&all('.vision .gridStats strong').every(b=>b.textContent==='100%')&&data.history.length===8,'unsaved result')
   Storage.prototype.setItem=store
   $('#saveWarning button').click()
   check(!$('#saveWarning')&&JSON.parse(localStorage.getItem(key)).history.length===8,'retry once')
