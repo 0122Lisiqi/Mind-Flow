@@ -10,6 +10,7 @@ async function exercise(){
  const all=sel=>Array.from(document.querySelectorAll(sel))
  const last=()=>data.history.at(-1)
  try{
+  check(innerWidth===Number(location.hash.slice(1)),'viewport width '+innerWidth)
   const sample=trainingWeeks([
    {i:0,day:'2026-12-28'},{i:0,day:'2026-12-28'},
    {i:0,day:'2026-12-27'},{i:0,day:'2026-12-20'},
@@ -111,12 +112,61 @@ async function exercise(){
   window.setTimeout=(f,n)=>n===350?f():0
   Object.defineProperty(window,'speechSynthesis',{value:{cancel(){spoken=[]},speak(u){spoken.push(u.text);u.onend()}}})
   window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
-  auditory()
+  const synth=window.speechSynthesis,normal=synth.speak
+  const press=key=>window.dispatchEvent(new KeyboardEvent('keydown',{key}))
+  const typeAnswer=()=>[...spoken].reverse().forEach(press)
+  setup()
+  $('.soundCheck+.soft').click()
+  check(spoken.join('')==='3816','preview playback')
+  let pending
+  synth.speak=u=>{pending=u}
+  const random=Math.random
+  Math.random=()=>.9999
+  $('#play .primary').click()
+  Math.random=random
+  press('5')
+  check(!$('#digits').textContent&&$('.earKey').disabled,'ignore early input')
+  const stale=pending
+  pending.onerror()
+  check(!$('.earActions .soft').hidden,'retry on playback error')
+  synth.speak=normal
+  $('.earActions .soft').click()
+  stale.onend()
+  check(spoken.join('')==='3210','same sequence on retry')
+  $('.earKey').click()
+  press('Backspace')
+  press('0')
+  check($('#digits').textContent==='0','erase and leading zero')
+  for(const n of '123')press(n)
+  check($('#earPrompt').textContent==='回答正确'&&$('#audioMsg').textContent==='一次听对','free retry')
+  $('#play .primary').click()
+  typeAnswer()
+  $('#play .primary').click()
+  check(spoken.length===5,'level up')
+  for(let i=0;i<2;i++){
+   for(let j=0;j<5;j++)press('0')
+   check($('#digits .miss')&&$('#audioMsg').textContent.includes([...spoken].reverse().join(' ')),'show corrections')
+   $('#play .primary').click()
+  }
+  check(spoken.length===4,'level down')
+  synth.speak=u=>{pending=u}
+  $('.earAux').click()
+  setup()
+  pending.onend()
+  check($('.soundCheck')&&!$('#digits'),'cancel playback on exit')
+  synth.speak=normal
+  $('#play .primary').click()
   for(let i=0;i<12;i++){
+   check(spoken.length===Math.min(7,4+Math.floor(Math.max(0,i-1)/2)),'adaptive length after replay')
+   check($('#digits').scrollWidth<=play.clientWidth&&$('.earActions').getBoundingClientRect().bottom-play.getBoundingClientRect().top<=innerHeight,'answer layout')
    if(i===0)all('#play button').find(b=>b.textContent==='重听').click()
    for(const key of spoken.reverse())window.dispatchEvent(new KeyboardEvent('keydown',{key}))
    $('#play .primary').click()
   }
+  check($('.ear details .comparison')&&$('.ear .timeScore').textContent.includes('12'),'hearing result')
+  $('#play .primary').click()
+  check(spoken.length===4,'restart at four digits')
+  cleanup()
   window.setTimeout=timeout
   const hearing=last().metrics
   check(hearing.first===11&&hearing.score===12&&hearing.lengths[0].replays===1&&hearing.highest===7,'replay and difficulty')
@@ -276,16 +326,17 @@ async function exercise(){
   check($('#mic').textContent.includes('已开始采音 · end'),'unexpected end after audio start')
   cleanup()
   window.setInterval=interval
-  document.body.textContent='GROWTH_PASS'
- }catch(e){document.body.textContent='GROWTH_FAIL '+e.stack}
+  parent.postMessage('GROWTH_PASS','*')
+ }catch(e){parent.postMessage('GROWTH_FAIL '+e.stack,'*')}
 }
 const dir=mkdtempSync(join(tmpdir(),'mindflow-'))
 try{
  const path=join(dir,'test.html')
  const html=readFileSync('dist/脑序-Mind-Flow.html','utf8')
- writeFileSync(path,html.replace('</body>',()=>'<script>('+exercise+')()</script></body>'))
+ writeFileSync(join(dir,'game.html'),html.replace('</body>',()=>'<script>('+exercise+')()</script></body>'))
  const chrome=process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'chromium')
- for(const width of [390,1280]){
+ for(const width of [390,768,1280,1440]){
+  writeFileSync(path,`<body><script>onmessage=e=>document.body.textContent=e.data</script><iframe width="${width}" height="840" src="game.html#${width}"></iframe></body>`)
   const output=execFileSync(chrome,['--headless','--disable-gpu','--no-first-run','--user-data-dir='+join(dir,String(width)),'--window-size='+width+',840','--virtual-time-budget=1500','--dump-dom',pathToFileURL(path).href],{encoding:'utf8',maxBuffer:24000000,timeout:30000})
   if(!output.includes('<body>GROWTH_PASS</body>'))throw Error(output.slice(-480))
   console.log(width,'PASS')

@@ -432,6 +432,7 @@ function setup(){
  if(current===0)return gridSetup()
  if(current===1)return stroopSetup()
  if(current===2)return sudokuSetup()
+ if(current===3)return auditorySetup()
  screen('<div class="crest">'+icon(current)+'</div><h2>'+names[current]+'</h2><p>'+rules[current]+'</p>')
  button('开始训练',()=>[schulte,stroop,sudoku,auditory,visual][current](),'primary')
 }
@@ -446,6 +447,7 @@ function finish(result,mode,metrics,version=1){
  if(current===0)return gridResult(record,previous)
  if(current===1)return stroopResult(record,previous)
  if(current===2)return sudokuResult(record,previous)
+ if(current===3)return auditoryResult(record,previous)
  screen('<div class="crest">'+icon(current)+'</div><h2>训练完成</h2><p>'+result+'</p>')
  play.append(comparison(record,previous))
  if(daily&&next()!=null)button('下一项 · '+names[next()],()=>{current=next();setup()},'primary')
@@ -469,7 +471,7 @@ function gridHistory(mode){
 }
 function trainingPanel(title){
  screen()
- play.className=['schulte','inkGame','puzzle'][current]+' lounge'
+ play.className=['schulte','inkGame','puzzle','ear'][current]+' lounge'
  const sky=$('.sky').cloneNode()
  sky.className='loungeSky'
  play.prepend(sky)
@@ -731,55 +733,164 @@ function stroop(voice=true){
  }
  if(voice)listen();else clickMode()
 }
+// Only the active digit may advance the sequence, even after cancellation or a timeout.
+function digitReader(){
+ let token=0,timer
+ function stop(){
+  token++
+  clearTimeout(timer)
+  window.speechSynthesis?.cancel()
+ }
+ function read(text,done){
+  stop()
+  const audio=window.speechSynthesis
+  if(!audio||!window.SpeechSynthesisUtterance)return done('浏览器不支持语音播报，请换用 Chrome。')
+  let index=0
+  function speak(){
+   const id=++token
+   function fail(){
+    if(id!==token)return
+    stop()
+    done('播报中断，请检查设备的中文语音后重试。')
+   }
+   try{
+    const u=new SpeechSynthesisUtterance(text[index])
+    u.lang='zh-CN'
+    u.rate=.95
+    u.onend=()=>{
+     if(id!==token)return
+     token++
+     clearTimeout(timer)
+     if(++index===text.length)return done()
+     timer=setTimeout(speak,350)
+    }
+    u.onerror=fail
+    timer=setTimeout(fail,6000)
+    audio.speak(u)
+   }catch{fail()}
+  }
+  speak()
+ }
+ cleanup=stop
+ return read
+}
+function auditorySetup(){
+ const panel=trainingPanel('听觉倒序记忆')
+ const read=digitReader()
+ panel.insertAdjacentHTML('beforeend',`
+  <p class="gridRule">听完一串数字，从最后一位倒着输入。</p>
+  <div class="earDemo">
+   <div>听到<b>3 8 1 6</b></div><span aria-hidden="true">→</span><div>输入<b>6 1 8 3</b></div>
+  </div>
+  <p class="earRules">每局 12 题，从 4 位开始，最高 7 位。<br>连对两题升一级，连错两题降一级。<br>可以重听，重听后答对不计入连对。</p>
+  <div class="soundCheck" role="status">请打开声音，试听示例数字。</div>`)
+ const demo=button('试听 3 8 1 6',()=>{
+  demo.disabled=true
+  $('.soundCheck').textContent='正在播放示例…'
+  read('3816',error=>{
+   demo.disabled=false
+   $('.soundCheck').textContent=error||'没听清？调高音量后可以再次试听。'
+   demo.textContent=error?'重试试听':'再次试听'
+  })
+ },'soft',panel)
+ button('开始训练',()=>{cleanup();auditory()},'primary',panel)
+}
+function auditoryResult(record,previous){
+ const panel=trainingPanel('听觉训练完成')
+ const {score,first,highest,lengths}=record.metrics
+ const replays=lengths.reduce((n,b)=>n+b.replays,0)
+ panel.insertAdjacentHTML('beforeend',`
+  <p class="gridRule">倒序记忆 · 本局答对</p>
+  <div class="timeScore">${score}<small> / 12 题</small></div>
+  <div class="accuracy">首次听对 ${first} 题 · 重听过 ${replays} 题</div>
+  <div class="gridStats"><div>首次听取正确率<strong>${Math.round(100*first/12)}%</strong></div><div>最高挑战<strong>${highest} 位</strong></div></div>
+  <details><summary>查看各位数成绩${previous?'与上局对比':''}</summary></details>`)
+ panel.querySelector('details').append(comparison(record,previous))
+ resultActions(panel,auditory,'查看规则')
+}
 function auditory(){
- screen('<p id="seq"></p><div id="digits"></div><p id="audioMsg"></p>')
- let q=0,len=4,streak=0,score=0,first=0,repeated,answer,ready=false,token=0,timer,highest=4
+ screen(`
+  <div class="earProgress"><span id="seq"></span><span id="level"></span></div>
+  <div class="earTrack" aria-hidden="true">${'<i></i>'.repeat(12)}</div>
+  <div class="earWave">${icon(3)}</div>
+  <h2 id="earPrompt"></h2>
+  <div id="digits" aria-label="输入的数字"></div>
+  <p id="audioMsg" role="status"></p>
+  <div class="earKeys"></div>
+  <div class="earActions"></div>`)
+ play.className='ear searching'
+ const read=digitReader(),stop=cleanup
+ const keys=$('.earKeys'),actions=$('.earActions'),slots=$('#digits')
+ let q=0,len=4,streak=0,score=0,first=0,highest=4
+ let answer,typed,repeated,state
  const lengths=sequence(4).map(()=>({total:0,correct:0,first:0,replays:0}))
- let audio=window.speechSynthesis
- const replay=button('重听',()=>{if(replay.textContent==='重听')repeated=true;replay.textContent='重听';say()}),more=button('下一题',nextQ,'primary')
- function say(){
- let id=++token;ready=false;replay.disabled=true;$('#digits').textContent='· · ·';$('#audioMsg').textContent='请听数字…'
- let j=0
- function fail(){
- if(token!==id)return;token++;clearTimeout(timer);$('#audioMsg').textContent='无法播放，请检查设备中文语音后重试。';replay.disabled=false;replay.textContent='重试'
+ const replay=button('重听',()=>say(true),'earAux',keys)
+ for(const n of '1234567890')button(n,()=>input(n),'earKey',keys)
+ const erase=button('退格',()=>input('Backspace'),'earAux',keys)
+ const retry=button('重试播放',()=>say(false),'soft',actions)
+ const more=button('下一题',nextQ,'primary',actions)
+ function paint(){
+  for(const [i,cell] of Array.from(slots.children).entries()){
+   cell.textContent=typed[i]||''
+   cell.className=state==='input'&&i===typed.length?'cursor':state==='graded'&&typed[i]!==answer[i]?'miss':''
+  }
+  erase.disabled=state!=='input'||!typed
  }
- if(!audio)return fail()
- audio.cancel()
- function one(){
- if(token!==id)return
- if(j===len){ready=true;replay.disabled=false;$('#digits').textContent='';$('#audioMsg').textContent='请倒序输入';return}
- let u=new SpeechSynthesisUtterance(answer[len-1-j++]);u.lang='zh-CN';u.rate=.95
- u.onend=()=>{if(token===id){clearTimeout(timer);timer=setTimeout(one,350)}};u.onerror=fail;timer=setTimeout(fail,6000);audio.speak(u)
+ function phase(value,title,msg){
+  state=value
+  $('#earPrompt').textContent=title
+  $('#audioMsg').textContent=msg
+  $('.earWave').classList.toggle('speaking',value==='playing'&&!data.less)
+  retry.hidden=value!=='failed'
+  more.hidden=value!=='graded'
+  for(const b of keys.children)b.disabled=value!=='input'
+  paint()
  }
- one()
+ function say(again){
+  typed=''
+  phase('playing','请听数字','听完后，再倒序输入')
+  read([...answer].reverse().join(''),error=>{
+   if(error)return phase('failed','未能完成播放',error)
+   repeated ||= again
+   phase('input','请倒序输入',repeated?'已重听，本题答对仍计分':'点击下方数字或使用键盘')
+  })
  }
  function nextQ(){
- if(q===12)return finish('答对 '+score+'/12　首次正确 '+Math.round(100*first/12)+'%　最高 '+highest+' 位','倒序 12 题',{score,first,highest,lengths})
- q++;highest=Math.max(highest,len);repeated=false;more.hidden=true;replay.textContent='重听';$('#seq').textContent='第 '+q+' / 12 题　·　'+len+' 位'
- answer=shuffled(sequence(10)).slice(0,len).join('');say()
+  if(q===12)return finish('答对 '+score+'/12　首次正确 '+Math.round(100*first/12)+'%　最高 '+highest+' 位','倒序 12 题',{score,first,highest,lengths})
+  q++;highest=Math.max(highest,len);repeated=false
+  $('#seq').textContent='第 '+q+' / 12 题'
+  $('#level').textContent=len+' 位数字'
+  $('.earTrack').children[q-1].className='active'
+  slots.innerHTML='<span></span>'.repeat(len)
+  answer=shuffled(sequence(10)).slice(0,len).join('')
+  say(false)
  }
  function input(n){
- if(!ready)return
- let el=$('#digits')
- if(n==='⌫'){el.textContent=el.textContent.slice(0,-1);return}
- el.textContent+=n
- if(el.textContent.length<len)return
- ready=false;replay.disabled=true
- const correct=el.textContent===answer
- const bucket=lengths[len-4]
- bucket.total++
- if(repeated)bucket.replays++
- if(correct)bucket.correct++
- if(correct&&!repeated)bucket.first++
- $('#audioMsg').textContent=correct?'回答正确':'正确顺序为 '+answer
- if(correct){score++;if(!repeated)first++;streak=repeated?0:Math.max(streak,0)+1}
- else streak=Math.min(0,streak)-1
- if(Math.abs(streak)===2){len=Math.min(7,Math.max(4,len+Math.sign(streak)));streak=0}
- more.textContent=q===12?'查看成绩':'下一题';more.hidden=false
+  if(state!=='input')return
+  typed=n==='Backspace'?typed.slice(0,-1):typed+n
+  if(typed.length<len)return paint()
+  const correct=typed===answer,bucket=lengths[len-4]
+  bucket.total++
+  if(repeated)bucket.replays++
+  if(correct){
+   score++;bucket.correct++
+   if(!repeated){first++;bucket.first++}
+   streak=repeated?0:Math.max(streak,0)+1
+  }else streak=Math.min(0,streak)-1
+  const old=len
+  if(Math.abs(streak)===2){len=Math.min(7,Math.max(4,len+Math.sign(streak)));streak=0}
+  $('.earTrack').children[q-1].className=correct?'hit':'miss'
+  more.textContent=q===12?'查看成绩':old!==len?'下一题 · '+len+' 位':'下一题'
+  phase('graded',correct?'回答正确':'再看一遍',correct?(repeated?'重听后答对':'一次听对'):'正确倒序　'+[...answer].join(' '))
+  more.focus({preventScroll:true})
  }
- const r=row();for(let i of [...'1234567890','⌫'])button(i,()=>input(i),'pick',r)
- const key=e=>{if(/^\d$/.test(e.key))input(e.key);if(e.key==='Backspace')input('⌫')}
- addEventListener('keydown',key);cleanup=()=>{token++;audio?.cancel();clearTimeout(timer);removeEventListener('keydown',key)};nextQ()
+ function key(e){
+  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
+  if(/^\d$/.test(e.key)||e.key==='Backspace'){e.preventDefault();input(e.key)}
+ }
+ addEventListener('keydown',key)
+ cleanup=()=>{stop();removeEventListener('keydown',key)}
+ nextQ()
 }
 function visual(){
  let order

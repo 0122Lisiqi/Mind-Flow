@@ -61,7 +61,6 @@ dialog p,.note{font-size:15px;color:#d8dbee}.record{padding:10px 0;border-top:1p
 #word{font-weight:bold;font-size:clamp(92px,16vw,180px);line-height:1.2}
 progress{width:min(460px,80vw);height:5px;accent-color:#ffe2ae}
 #mic{min-height:36px;font-size:15px;max-width:430px}
-#digits{height:75px;font-size:clamp(25px,7vw,46px);letter-spacing:.2em;border-bottom:1px solid #d4b485;min-width:260px}
 .digits{width:min(680px,92vw);flex-wrap:nowrap;align-items:center;min-height:250px}
 .digit{width:23%;position:relative;border-radius:9px}
 .motion{font-size:clamp(36px,8vw,88px);padding:55px 0}
@@ -158,10 +157,10 @@ dialog:has(.growth) h2{margin:0}
 @media(max-width:375px){.brand svg{width:10vw}.slogan{font-size:2.75vw}h1{font-size:5vw}nav{gap:8px}#records{font-size:13px}}
 
 /* Schulte setup and results share the observatory backdrop. */
-#play:is(.schulte,.inkGame,.puzzle){position:relative;isolation:isolate;gap:12px;padding:64px 3vw 20px;color:#fff1d8}
-:is(.schulte,.inkGame,.puzzle) .bar{align-items:center;top:14px;z-index:1;color:#e4e6f7;font-size:15px}
-:is(.schulte,.inkGame,.puzzle) #back{min-height:40px}
-:is(.schulte,.inkGame,.puzzle) #back:hover{color:#ffd290}
+#play:is(.schulte,.inkGame,.puzzle,.ear){position:relative;isolation:isolate;gap:12px;padding:64px 3vw 20px;color:#fff1d8}
+:is(.schulte,.inkGame,.puzzle,.ear) .bar{align-items:center;top:14px;z-index:1;color:#e4e6f7;font-size:15px}
+:is(.schulte,.inkGame,.puzzle,.ear) #back{min-height:40px}
+:is(.schulte,.inkGame,.puzzle,.ear) #back:hover{color:#ffd290}
 #play.lounge{align-items:flex-start;padding-left:10vw;background:#101832}
 .loungeSky,.lounge:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 32%;z-index:-2}
 .lounge:before{content:"";background:linear-gradient(90deg,#07112beb,#07132b9c 38%,transparent 72%),linear-gradient(#070d2091,transparent 17%,transparent 76%,#08122c5c);z-index:-1}
@@ -277,3 +276,44 @@ dialog:has(.growth) h2{margin:0}
  .puzzleTools{width:100%;flex-wrap:nowrap}
  .puzzleTools .pick{padding:3px;font-size:13px}
 }
+
+/* Auditory memory */
+.earDemo{display:flex;align-items:center;justify-content:space-evenly;padding:16px 0;background:#08132c8c;border:1px solid #a7c5ff2e;border-radius:18px;font-size:14px;color:#bdcbe7}
+.earDemo b{display:block;font:clamp(23px,6vw,30px)/1.5 Georgia,serif;color:#fff1d8;word-spacing:.1em}
+.earDemo div:last-child b,.earDemo span,.ear .soft:hover{color:#ffcf89}
+.earDemo span{font-size:24px}
+#play .earRules{margin:18px auto;font-size:15px;line-height:1.95}
+.soundCheck{color:#bfcee8;font-size:14px}
+.ear .soundCheck+.soft{margin-top:8px;color:#ffdc9f;border:1px solid #ffcf893d;padding:6px 20px}
+.ear .soundCheck~.primary{margin-top:14px}
+.ear summary{cursor:pointer;font-size:15px;padding:12px 0;color:#ffdb9e}
+.ear details{margin:6px 0 -12px}
+#play.ear.searching{padding:60px 10px 12px;gap:clamp(6px,1.5svh,16px);background:radial-gradient(ellipse at 50% 30%,#203659,#0b142b 78%)}
+.earProgress,.earTrack{width:min(90vw,410px);display:flex;justify-content:space-between;gap:5px;color:#c9d6ed;font-size:15px}
+.earTrack i{height:4px;border-radius:6px;flex:1;background:#ffffff26}
+.earTrack .active{background:#ffe1ac;box-shadow:0 0 8px #ffbf64}
+.earTrack .hit{background:#97dccb}
+.earTrack .miss{background:#ff9f91}
+.earWave{color:#f9d18f;filter:drop-shadow(0 0 12px #ffbd7244)}
+.earWave svg{height:clamp(36px,8svh,80px)}
+.earWave.speaking path{transform-origin:center;animation:wave .55s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-130ms)}
+#play #earPrompt{margin:0;font-size:clamp(23px,4svh,32px)}
+#digits{display:flex;gap:clamp(4px,1vw,9px);font:500 clamp(22px,5vw,32px)/1 system-ui}
+#digits span{display:grid;place-items:center;width:min(11.6vw,50px);height:clamp(44px,8svh,62px);border-radius:11px;border:1px solid #bbcced3d;background:#08142e70}
+#digits .cursor{border-color:#ffd28c;box-shadow:0 0 15px #ffbd7233}
+#digits .miss{color:#ffaea3;border-color:#ed9484;text-decoration:line-through}
+#play #audioMsg{font-size:15px;color:#d0dcf4;min-height:24px}
+.earKeys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(90vw,348px)}
+.earKeys button{min-height:clamp(44px,7svh,62px);border-radius:14px;background:#ffffff0b;border:1px solid #b3c7fa40;font-size:23px;font-variant-numeric:tabular-nums}
+.earKeys .earAux{font-size:16px;color:#f8d392;background:transparent;border-color:transparent}
+.earKeys button:first-child{grid-area:4/1}
+.earKeys button:enabled:is(:hover,:focus-visible){border-color:#f2cb91}
+.earKeys button:enabled:active{background:#485577}
+.earActions{height:50px}
+@media(max-height:660px){
+ #play.ear.searching{padding:46px 10px 4px;gap:6px}
+ .ear.searching .bar{top:2px}
+ .earWave{display:none}
+ .earKeys{gap:5px}
+}
+@media(prefers-reduced-motion:reduce){.earWave.speaking path{animation:none}}
