@@ -148,7 +148,8 @@ function performanceRows(x){
  case 1:return {'60 秒答对':m.score+' 题','答错':m.errors+' 题','正确率':accuracy(m.score,m.score+m.errors)}
  case 2:return {'解题用时':seconds(m.ms)}
  case 3:{
-  const rows={'答对':m.score+'/12','首次答对':m.first+'/12'}
+  const top=m.lengths.findLastIndex(b=>b.first>0)
+  const rows={'答对':m.score+'/12','首次答对':m.first+'/12','最高挑战':m.highest+' 位','首次听对最长':top<0?'—':top+4+' 位'}
   m.lengths.forEach(({total,correct,first,replays},j)=>{
    if(total){
     rows[j+4+' 位 · 首次答对']=first+'/'+total
@@ -198,39 +199,6 @@ function trainingWeeks(history,sources,practice,anchor=new Date()){
    games.some(j=>daily.get(d).has(j))||(i===0&&practice[d]>0)))
   return {dates,byGoal,counts:byGoal.map(a=>a.length)}
  })
-}
-
-function drawRadar(weeks,select){
- const plot=$('#axes')
- const point=(i,n)=>{
-  const angle=i*2*Math.PI/5
-  return [200+14*n*Math.sin(angle),156-14*n*Math.cos(angle)]
- }
- const polygon=values=>values.map((n,i)=>point(i,n).join(',')).join(' ')
- const grid=sequence(7).map(j=>'<polygon points="'+polygon(goals.map(()=>j+1))+'"/>').join('')
- const spokes=goals.map((_,i)=>'<path d="M200 156L'+point(i,7).join(' ')+'"/>').join('')
- const shapes=weeks.map(({counts},k)=>{
-  if(!counts.some(Boolean))return ''
-  const color=k?'#92c9ff':'#ffcf86'
-  const outline='<polygon points="'+polygon(counts)+'" fill="'+color+'" fill-opacity=".11" stroke="'+color+'" stroke-width="2.3" stroke-linejoin="round" stroke-dasharray="'+(k?'5 4':'none')+'"/>'
-  const dots=counts.map((n,i)=>{
-   if(!n)return ''
-   const [x,y]=point(i,n)
-   return '<circle cx="'+x+'" cy="'+y+'" r="'+(k?6:4)+'" fill="'+(k?'#162844':color)+'" stroke="'+color+'" stroke-width="1.7"/>'
-  }).join('')
-  return outline+dots
- })
- plot.innerHTML='<svg viewBox="0 0 400 300" aria-hidden="true"><g fill="none" stroke="#9db4d446">'+grid+spokes+'</g>'+shapes.reverse().join('')+'<circle cx="200" cy="156" r="3" fill="#ffdda2"/></svg>'
- const positions=[[50,9],[87,41],[74,89],[26,89],[13,41]]
- goals.forEach((g,i)=>{
-  const b=button(g,()=>select(i),'radarLabel',plot)
-  b.style.left=positions[i][0]+'%';b.style.top=positions[i][1]+'%'
-  const [a,c]=weeks.map(w=>w.counts[i])
-  b.insertAdjacentHTML('beforeend','<span><b>'+(a||'—')+'</b> / <em>'+(c||'—')+'</em></span>')
-  b.setAttribute('aria-label',g+'，近七天'+(a?a+'天':'无记录')+'，前七天'+(c?c+'天':'无记录'))
- })
- const range=w=>w.dates[0].slice(5).replace('-','.')+'–'+w.dates[6].slice(5).replace('-','.')
- $('#weekLegend').innerHTML=weeks.map((w,k)=>'<span>'+(k?'前 7 天':'近 7 天')+' · '+range(w)+'</span>').join('')
 }
 
 // Aggregate raw results only within a single game, input mode and rule version.
@@ -334,11 +302,11 @@ function activityChart({dates:days,byGoal},selectAxis){
  panel.append(table,note)
  return panel
 }
-function records(){
+function records(demo=false){
  const sources=[[0,1,2,4],[3],[0,1,4],[2],[1,4]]
- const practice={...data.practiceDays}
- if(data.practice?.ms)practice[data.practice.day]=data.practice.ms
- const history=data.history.slice()
+ const practice=demo?{}:{...data.practiceDays}
+ if(!demo&&data.practice?.ms)practice[data.practice.day]=data.practice.ms
+ const history=demo?growthExamples():data.history.slice()
  const dates=new Set([...Object.keys(practice),...history.map(x=>x.day)])
  const prior=new Map(),latest=new Map()
  for(const item of history){
@@ -349,15 +317,21 @@ function records(){
  history.reverse()
  const mode=x=>x.i===0?modeLabel(x):x.mode||(x.i===3?'倒序 12 题':x.i===4?'交替 20 题':x.result.split('　')[0])
  show('训练雷达图',`<section class="growth">
- <p>练习 ${dates.size} 天　·　完成 ${history.length} 局</p>
- <details><summary>今日训练 · ${plan().filter(done).length}/${plan().length}</summary>${plan().map(i=>'<p>'+(done(i)?'✦　':'◇　')+names[i]+'</p>').join('')}</details>
+ <div class="sourceBar"><span>${demo?'示例数据 · 不计入个人记录':'我的记录'}</span><button id="sampleToggle">${demo?'返回我的记录':'预览示例'}</button></div>
  <section class="radar">
- <h3>五维训练频率</h3>
- <div id="weekLegend"></div>
- <div id="axes"></div>
- <small>每圈代表 1 天 · 同日只计一次 · “—” 表示暂无记录</small>
- <p id="origin" aria-live="polite"></p><div id="weekDetails"></div>
+ <h3>五维训练表现</h3>
+ <div id="weekLegend"><span>近期表现</span><span>个人起点</span></div>
+ <div class="growthBody"><div id="axes"></div><div id="growthList"></div></div>
+ <small>外圈较好 · 中圈持平 · 内圈较低 · 数据不足时留空</small>
+ <p id="origin" aria-live="polite"></p>
+ <div id="growthDetail"></div>
+ <details class="guide"><summary>如何比较？</summary>
+ <p>同一模式和规则版本下，最早 3 个练习日为起点。之后取最近 30 天内最新 3 个练习日，两组不重叠。每天先汇总，再比较各组的中位数。</p>
+ <p>选择记录较充分的模式，点开维度可切换。答题速度与准确率相互冲突或题源重复时，只展示数值。图形只表示练习表现的变化方向，不表示变化幅度或认知能力。</p></details>
  </section>
+ <h3>训练日历</h3><p>练习 ${dates.size} 天　·　完成 ${history.length} 局</p>
+ ${demo?'':'<details><summary>今日训练 · '+plan().filter(done).length+'/'+plan().length+'</summary>'+plan().map(i=>'<p>'+(done(i)?'✦　':'◇　')+names[i]+'</p>').join('')+'</details>'}
+ <div id="weekly"></div><div id="weekDetails"></div>
  <div class="month"><button aria-label="上个月">‹</button><strong></strong><button aria-label="下个月">›</button></div>
  <div id="calendar"></div>
  <p id="dateInfo"></p>
@@ -366,11 +340,12 @@ function records(){
  const weeks=trainingWeeks(history,sources,practice)
  function selectAxis(i){
   axis=axis===i?-1:i;game.value='';date='';axes();calendar();modes()
-  $('#origin').scrollIntoView({block:'nearest'})
+  if(axis>=0)$('#growthDetail').scrollIntoView({block:'nearest'})
  }
- drawRadar(weeks,selectAxis)
- $('.radar').after(activityChart(weeks[0],selectAxis))
- const [game,kind]=modal.querySelectorAll('select')
+ $('#sampleToggle').onclick=()=>records(!demo)
+ const focusGrowth=growthView(history,selectAxis)
+ $('#weekly').append(activityChart(weeks[0],selectAxis))
+ const [game,kind]=modal.querySelectorAll('.filters select')
  game.add(new Option('全部项目',''))
  names.forEach((name,i)=>game.add(new Option(name,i)))
  let axis=-1,date='',month=new Date()
@@ -406,14 +381,14 @@ function records(){
   render()
  }
  function axes(){
-  modal.querySelectorAll('.radarLabel').forEach((b,i)=>b.setAttribute('aria-pressed',axis===i))
+  focusGrowth(axis)
   weekDetails(weeks,axis,history.filter(matches),d=>{
    date=d;month=new Date(d+'T12:00:00');month.setDate(1)
    game.value='';calendar();modes()
    $('#dateInfo').scrollIntoView({block:'center'})
   })
   for(const op of game.options)op.disabled=op.value!==''&&axis>=0&&!sources[axis].includes(+op.value)
-  $('#origin').textContent=axis<0?(dates.size?'点选维度，查看练习日期与同模式成绩。':'正在建立你的能力画像 · 点选维度查看关联训练'):goals[axis]+' · '+sources[axis].map(i=>names[i]).join('、')
+  $('#origin').textContent=axis<0?(dates.size?'点选维度，查看对比依据与关联记录。':'正常练习即可积累记录，也可以先预览示例。'):'再次点选可收起详情'
  }
  function calendar(){
   const y=month.getFullYear(),m=month.getMonth(),box=$('#calendar')
@@ -437,7 +412,7 @@ function records(){
  axes();calendar();modes()
  modal.scrollTop=0
 }
-$('#records').onclick=records
+$('#records').onclick=()=>records()
 let current=0,daily=false,cleanup=()=>{},won=false
 function enter(i,fromPlan){
  current=i;daily=fromPlan
@@ -851,12 +826,14 @@ function auditorySetup(){
 function auditoryResult(record,previous){
  const panel=trainingPanel('听觉训练完成')
  const {score,first,highest,lengths}=record.metrics
+ const longest=lengths.findLastIndex(b=>b.first>0)
  const replays=lengths.reduce((n,b)=>n+b.replays,0)
  panel.insertAdjacentHTML('beforeend',`
   <p class="gridRule">倒序记忆 · 本局答对</p>
   <div class="timeScore">${score}<small> / 12 题</small></div>
   <div class="accuracy">首次听对 ${first} 题 · 重听过 ${replays} 题</div>
   <div class="gridStats"><div>首次听取正确率<strong>${Math.round(100*first/12)}%</strong></div><div>最高挑战<strong>${highest} 位</strong></div></div>
+  <small>首次听对的最长数字串 · ${longest<0?'暂无':longest+4+' 位'}</small>
   <details><summary>查看各位数成绩${previous?'与上局对比':''}</summary></details>`)
  panel.querySelector('details').append(comparison(record,previous))
  resultActions(panel,auditory,'查看规则')
@@ -876,7 +853,7 @@ function auditory(){
  const keys=$('.earKeys'),actions=$('.earActions'),slots=$('#digits')
  let q=0,len=4,streak=0,score=0,first=0,highest=4
  let answer,typed,repeated,state
- const lengths=sequence(4).map(()=>({total:0,correct:0,first:0,replays:0}))
+ const trials=[],lengths=sequence(4).map(()=>({total:0,correct:0,first:0,replays:0}))
  const replay=button('重听',()=>say(true),'earAux',keys)
  for(const n of '1234567890')button(n,()=>input(n),'earKey',keys)
  const erase=button('退格',()=>input('Backspace'),'earAux',keys)
@@ -909,7 +886,7 @@ function auditory(){
   })
  }
  function nextQ(){
-  if(q===12)return finish('答对 '+score+'/12　首次正确 '+Math.round(100*first/12)+'%　最高 '+highest+' 位','倒序 12 题',{score,first,highest,lengths})
+  if(q===12)return finish('答对 '+score+'/12　首次正确 '+Math.round(100*first/12)+'%　最高 '+highest+' 位','倒序 12 题',{score,first,highest,lengths,trials})
   q++;highest=Math.max(highest,len);repeated=false
   $('#seq').textContent='第 '+q+' / 12 题'
   $('#level').textContent=len+' 位数字'
@@ -923,6 +900,7 @@ function auditory(){
   typed=n==='Backspace'?typed.slice(0,-1):typed+n
   if(typed.length<len)return paint()
   const correct=typed===answer,bucket=lengths[len-4]
+  trials.push({length:len,repeated,correct})
   bucket.total++
   if(repeated)bucket.replays++
   if(correct){
@@ -979,7 +957,7 @@ function visualResult(record,previous){
 function visual(){
  let order
  do{order=shuffled(sequence(20).map(i=>i%2)).join('')}while(/000|111/.test(order))
- const correct=[0,0],times=[0,0],words=['变大','变小','旋转','静止']
+ const correct=[0,0],times=[0,0],trials=[],words=['变大','变小','旋转','静止']
  let q=0,started,elapsed,graded,advanceTimer
  function visibility(){
   if(graded)return
@@ -994,7 +972,7 @@ function visual(){
   document.removeEventListener('visibilitychange',visibility)
  }
  function load(){
-  if(q===20)return finish('得分 '+5*(correct[0]+correct[1])+'　排序 '+correct[0]+'/10　动作 '+correct[1]+'/10','交替 20 题',{correct,times})
+  if(q===20)return finish('得分 '+5*(correct[0]+correct[1])+'　排序 '+correct[0]+'/10　动作 '+correct[1]+'/10','交替 20 题',{correct,times,trials})
   const type=Number(order[q])
   screen(`
    <div class="visionHead"><span>第 ${q+1} / 20 题</span><b>${type?'动作判断':'数字排序'}</b></div>
@@ -1010,7 +988,9 @@ function visual(){
   function end(ok){
    if(graded)return
    graded=true
-   times[type]+=Math.round(elapsed+(started==null?0:performance.now()-started))
+   const ms=Math.round(elapsed+(started==null?0:performance.now()-started))
+   times[type]+=ms
+   trials.push({type,ok,ms})
    if(ok)correct[type]++
    q++
    play.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
@@ -1171,7 +1151,7 @@ function newPuzzle(level){
   })
   const solved=solveLogic(givens)
   if(!solved||solved.level!==level)continue
-  return {sol:solved.sol,givens,level,version:level===1||level===2?3:2,steps:solved.steps,cells:givens.slice(),notes:sequence(81).map(()=>[]),ms:0}
+  return {sol:solved.sol,givens,level,puzzleId:level+'-'+masks.indexOf(seed),version:level===1||level===2?3:2,steps:solved.steps,cells:givens.slice(),notes:sequence(81).map(()=>[]),ms:0}
  }
  throw Error('无法生成该难度的题目')
 }
@@ -1248,7 +1228,7 @@ function sudoku(d){
   count()
   if(d.cells.every((v,i)=>v===d.sol[i])){
    data.board=null
-   finish(levels[d.level]+'　用时 '+Math.floor(d.ms/60000)+' 分 '+Math.floor(d.ms/1000%60)+' 秒',levels[d.level],{ms:Math.round(d.ms),steps:d.steps},d.version??(d.steps?2:1))
+   finish(levels[d.level]+'　用时 '+Math.floor(d.ms/60000)+' 分 '+Math.floor(d.ms/1000%60)+' 秒',levels[d.level],{ms:Math.round(d.ms),steps:d.steps,puzzleId:d.puzzleId},d.version??(d.steps?2:1))
    return
   }
   paint();save()

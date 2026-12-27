@@ -351,3 +351,34 @@ dialog:has(.growth) h2{margin:0}
  .visionField{height:clamp(112px,30svh,180px)}
  #play .visionRule h2{margin:0}
 }
+
+/* One personal comparison chart, separate from the practice calendar. */
+dialog:has(.growth){width:min(890px,96vw);max-height:93svh;padding:24px clamp(10px,3vw,30px);scrollbar-gutter:stable}
+.sourceBar,.growthRow,.daySample{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sourceBar{margin-top:12px;color:#ffda9e;font-size:14px}
+.sourceBar button{border:1px solid #ffda9e66;color:#ffda9e;padding:7px 16px;border-radius:20px}
+.sourceBar button:hover,.growthRow:hover{background:#ffda9e12}
+.growth .radar{padding:18px 12px 12px;margin-top:10px}
+.growthBody{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}
+#axes{width:100%}
+.radarLabel span{color:#f3c58a;font-size:12px}
+.growthRow{width:100%;border-bottom:1px solid #cbdcff19;padding:11px 8px;text-align:left;font-size:14px;color:#ccdcf4;flex-wrap:wrap}
+.growthRow strong{font-size:14px;font-variant-numeric:tabular-nums;font-weight:500;color:#ffdb9e}
+#growthList button[aria-pressed=true]{background:#ffa75319;border-radius:9px;box-shadow:inset 0 0 0 1px #ffc77877;color:#ffe5c0}
+#growthDetail:not(:empty){border:1px solid #a7bfed33;background:#0a142aaa;border-radius:14px;padding:8px 12px;margin:8px auto 14px;max-width:570px}
+#growthDetail p{margin:6px 0}
+#growthDetail p:first-child{color:#ffdb9e;font-weight:600}
+#growthDetail select{max-width:100%;color:#e4ecfc;opacity:1;font:14px system-ui;padding:6px 12px;border-radius:12px;background:#1b2b47;border:1px solid #b4cdff4d}
+.daySample{flex-wrap:wrap;justify-content:center;color:#ffdfae;font-size:13px;margin:8px 0}
+.daySample span{background:#ffffff0a;color:#cfdbf7;border-radius:8px;padding:6px}
+.guide{font-size:13px;color:#b6cdec}
+.guide p{text-align:left;max-width:610px;margin:10px auto}
+#weekly{margin-top:10px}
+.growth>h3{margin:18px auto 0}
+@media(max-width:740px){
+ .growthBody{display:block}
+ .growthRow{font-size:13px;padding:8px 2px}
+ .growthRow strong{font-size:13px}
+ #growthList{margin-bottom:12px}
+ dialog:has(.growth){scrollbar-gutter:auto}
+}

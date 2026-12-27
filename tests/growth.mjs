@@ -20,6 +20,36 @@ async function exercise(){
   check(sample[1].counts.join()==='1,0,1,0,0','prior period')
   records()
   check(all('.radarLabel').length===5&&!$('#axes circle[stroke]'),'empty radar')
+  const pristine=JSON.stringify(data),disk=localStorage.getItem(key)
+  $('#sampleToggle').click()
+  check(all('#axes circle[stroke]').length===5&&$('.sourceBar').textContent.includes('示例数据'),'simulated chart')
+  check(modal.scrollWidth<=modal.clientWidth+1,'demo layout')
+  for(let i=0;i<5;i++){
+   all('.growthRow')[i].click()
+   check(all('.daySample').length===2&&all('.daySample span').length===6,'six separate days')
+  }
+  $('#sampleToggle').click()
+  check(!$('.daySample')&&!$('.record')&&JSON.stringify(data)===pristine&&localStorage.getItem(key)===disk,'isolated preview')
+  const examples=growthExamples()
+  check(growthSeries(examples,1)[0].span===6,'fixed memory span')
+  check(growthSeries(examples,3)[0].direction===0,'stable times')
+  const noHits=examples.filter(x=>x.i===4).map((x,i)=>i?x:{...x,metrics:{trials:x.metrics.trials.map(t=>({...t,ok:false}))}})
+  check(growthSeries(noHits,2)[0].caution==='缺少正确用时','do not drop zero-hit days')
+  const slower=examples.filter(x=>x.i===2).map((x,i)=>({...x,metrics:{...x.metrics,ms:i<3?50000:80000}}))
+  check(growthSeries(slower,3)[0].direction===-1,'slower times')
+  slower[5].metrics.ms=2000
+  check(growthSeries(slower,3)[0].direction===-1,'one exceptional result')
+  const grids=examples.filter(x=>x.i===0)
+  check(growthSeries(grids.slice(0,15),0)[0].direction==null,'incomplete window')
+  const conflict=grids.map(x=>({...x,metrics:{...x.metrics,ms:x.day>=localDay(-6)?60000:30000}}))
+  check(growthSeries(conflict,0)[0].caution,'speed accuracy tradeoff')
+  const duplicates=examples.filter(x=>x.i===2).map(x=>({...x,metrics:{...x.metrics,puzzleId:'same'}}))
+  check(growthSeries(duplicates,3)[0].caution,'repeated puzzle')
+  const concentrated=grids.map(x=>({...x,day:day()}))
+  check(growthSeries(concentrated,0)[0].days===1,'same day repeats')
+  check(!growthSeries(grids.map((x,i)=>({...x,mode:i<9?'A':'B'})),0).some(x=>x.pair),'separate modes')
+  check(!growthSeries(examples.map(x=>({...x,day:localDay(-50)})),0)[0].pair,'stale data')
+  check(!growthSeries(examples.map(x=>({...x,mode:'混合'})),4).length,'mixed mode excluded')
   modal.close()
   let now=100
   performance.now=()=>now
@@ -153,7 +183,7 @@ async function exercise(){
   now+=2150
   const tiles=all('.tile'),pad=all('.pad button')
   d.givens.forEach((v,i)=>{if(!v){tiles[i].click();pad[d.sol[i]-1].click()}})
-  check(last().mode==='简单'&&last().metrics.ms===2150,'sudoku')
+  check(last().mode==='简单'&&last().metrics.puzzleId===d.puzzleId&&!!d.puzzleId&&last().metrics.ms===2150,'sudoku')
   current=3
   let spoken=[]
   const timeout=window.setTimeout
@@ -217,6 +247,7 @@ async function exercise(){
   cleanup()
   window.setTimeout=timeout
   const hearing=last().metrics
+  check(hearing.trials.length===12&&hearing.trials[0].repeated,'auditory trial records')
   check(hearing.first===11&&hearing.score===12&&hearing.lengths[0].replays===1&&hearing.highest===7,'replay and difficulty')
   current=4
   setup()
@@ -280,6 +311,7 @@ async function exercise(){
    now+=8000
    await waitForNext(500)
   }
+  check(last().metrics.trials.length===20&&last().metrics.trials.every(t=>t.ok),'per-question records')
   check(last().metrics.times.join()==='20000,9000'&&last().metrics.correct.join()==='10,10','visual timing')
   check($('#saveWarning')&&$('.vision .timeScore').textContent.startsWith('100')&&all('.vision .gridStats strong').every(b=>b.textContent==='100%')&&data.history.length===8,'unsaved result')
   Storage.prototype.setItem=store
@@ -293,7 +325,7 @@ async function exercise(){
   check($('details.record .comparison')&&modal.scrollWidth<=modal.clientWidth,'details')
   $('.dimension').click()
   check(all('.record').length===7,'dimension filter')
-  check(all('.radarLabel b').every(b=>b.textContent==='1'),'daily deduplication')
+  check(!$('#axes circle[stroke]'),'one day cannot determine growth')
   check(all('#weekDetails details').length===4,'same mode grouping')
   $('#weekDetails .weekDay').click()
   check($('#dateInfo').textContent.startsWith(day()),'date drilldown')
