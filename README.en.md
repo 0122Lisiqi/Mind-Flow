@@ -14,11 +14,27 @@
 
 ## Why we built Mind Flow
 
-Think of the few minutes between meetings or while you wait for a bus. You pick up your phone, answer a few messages, and skim the headlines. In that short break, your attention has already moved from one subject to the next several times.
+We live in an age of information overload.
 
-We wanted to offer another way to spend those minutes. **Pick one question and give yourself time to think it through.** Which information matters here? How much of what you just heard can you recall? Can you trust your first impulse?
+Short videos, social feeds, instant messages, and algorithmic recommendations keep us supplied with a constant stream of information. We’ve grown used to taking it all in, skimming quickly, and switching from one thing to the next. We have fewer chances to pause, think for ourselves, commit something to memory, or reason through a problem in depth.
 
-The second character in 脑序, 序, means *order*. That idea shapes each session. You start with a clear goal and finish with a result you can understand. One exercise is enough to get started.
+Our minds seem busy all the time, yet we rarely get a quiet moment to think.
+
+As more information pours in, the noise in our heads can grow louder, too. Our attention wanders, our thoughts become tangled, and staying focused on one thing for long stretches can feel increasingly difficult.
+
+**We feed our minds enormous amounts of information every day. How often do we deliberately give them a workout?**
+
+That question inspired Mind Flow.
+
+Drawing on research in cognitive psychology and neuroscience, we’ve adapted tasks studied in experiments into games that are easy to learn, fun to play, and challenging to master. As you play, you practice focusing your attention, holding information in memory, reacting quickly, reasoning logically, and resisting the impulse to act on your first response.
+
+We want exercising the mind to feel as natural a part of everyday life as exercising the body.
+
+Set aside a few minutes each day to step away from the stream of information and give yourself room to think actively. Each time you observe, recall, judge, or reason something through, you’re giving your mind a chance to practice.
+
+**Bring clarity and order back to your thoughts.**
+
+That’s the idea behind Mind Flow.
 
 ## What you can do with Mind Flow
 
