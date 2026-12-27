@@ -178,8 +178,8 @@ dialog:has(.growth) h2{margin:0}
 .gridPanel .primary:hover{filter:brightness(1.08)}
 .gridPanel small{font-size:13px;color:#c0cbe3}
 .gridPanel .soft{padding:6px 10px;font-size:14px}
-.timeScore{font:normal 60px/1 Georgia,serif;color:#ffda96;text-shadow:0 0 24px #ffc56836;font-variant-numeric:tabular-nums}
-.timeScore small{font:18px system-ui;color:#ffda96}
+.timeScore{font:500 clamp(42px,13vw,60px)/1 system-ui,sans-serif;color:#ffda96;text-shadow:0 0 24px #ffc56836;font-variant-numeric:lining-nums tabular-nums}
+.timeScore small{font-size:18px;font-weight:400;vertical-align:baseline;color:#ffda96}
 .accuracy{margin:10px 0 20px;font-size:16px}
 .gridStats{display:grid;grid-template-columns:1fr 1fr;padding:12px 0;border-block:1px solid #ffffff20;font-size:13px;color:#b7c2dd}
 .gridStats div+div{border-left:1px solid #ffffff20}
@@ -345,12 +345,9 @@ dialog:has(.growth) h2{margin:0}
 .vision .right:disabled{opacity:.7;color:#9de3d1;box-shadow:inset 0 0 0 1px #96d9c8}
 .vision .wrong,.vision .wrong:disabled{opacity:1;color:#ffa99f;box-shadow:inset 0 0 0 1px #ffa99f}
 .visionFeedback{height:26px;font-size:16px;color:#ffda9f}
-.visionNext{height:52px}
 @media(max-height:600px){
  #play.vision.searching{padding:42px 10px 4px;gap:5px}
  .vision.searching .bar{top:0}
  .visionField{height:clamp(112px,30svh,180px)}
  #play .visionRule h2{margin:0}
- .visionNext{height:46px}
- .visionNext .primary{padding-block:6px}
 }

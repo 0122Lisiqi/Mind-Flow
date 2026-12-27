@@ -25,22 +25,70 @@ async function exercise(){
   performance.now=()=>now
   play.hidden=false
   data.history=[{day:day(),i:0,result:'5×5 正序单色　旧成绩'}]
+  // Render the two click sounds without playing through the test device.
+  const renderTap=async correct=>{
+   clickAudio=new OfflineAudioContext(1,7200,48000)
+   gridClick(correct)
+   const samples=(await clickAudio.startRendering()).getChannelData(0)
+   check(Math.max(...samples)>.05&&samples.slice(5400).every(x=>x===0),'short audible click')
+   return samples.filter((v,i)=>v>0&&samples[i-1]<=0).length
+  }
+  check(await renderTap(true)>await renderTap(false),'distinct tap sounds')
+  const soundGraph=new OfflineAudioContext(1,7200,48000)
+  let taps=0
+  clickAudio={state:'running',currentTime:0,destination:soundGraph.destination,
+   createGain:()=>soundGraph.createGain(),createOscillator:()=>{taps++;return soundGraph.createOscillator()}}
+  const originalEnter=enter
+  enter=()=>{}
+  $('#start').click()
+  all('.game').forEach(b=>b.click())
+  enter=originalEnter
+  check(taps===6,'daily button and all five game entries')
+  $('#adjust').click()
+  $('#balanced strong').dispatchEvent(new MouseEvent('click',{bubbles:true}))
+  $('.goal-options .picks .pick').click()
+  $('#modal .close').click()
+  check(taps===10,'nested menu controls play once')
+  $('#records').click()
+  $('#modal summary').click()
+  $('#modal .close').click()
+  check(taps===13,'growth navigation')
+  $('#settings').click()
+  check(taps===14,'settings tap')
+  taps=0
+  $('#uiSound').parentElement.click()
+  $('#modal .close').click()
+  $('#settings').click()
+  check(!taps&&!JSON.parse(localStorage.getItem(key)).uiSound,'remember menu mute')
+  $('#uiSound').parentElement.click()
+  check(taps===1,'single preview via label')
+  taps=0
+  $('#gridSound').click()
+  gridClick(true)
+  check(!taps&&!JSON.parse(localStorage.getItem(key)).gridSound,'mute and remember')
+  $('#gridSound').click()
+  check(taps===1,'preview when enabled')
+  modal.close()
   for(const color of [false,true,false]){
+   taps=0
    data.rainbow=color
    schulte()
    const buttons=all('.square').sort((a,b)=>a.textContent-b.textContent)
    buttons[1].click()
    now+=5000
    buttons.forEach(b=>b.click())
+   check(taps===26,'one sound per tap including mistake and final tile')
    check(last().metrics.errors===1&&last().metrics.ms===5000,'grid metrics')
    check(Boolean($('.comparison')?.textContent.includes('上次'))===(data.history.length===4),'grid grouping')
   }
+  taps=0
   current=1
   const interval=window.setInterval
   let tick
   window.setInterval=f=>{tick=f}
   stroop(false)
   $('.answers button').click()
+  check(!taps,'no menu audio in Stroop')
   now+=60001;tick()
   window.setInterval=interval
   check(last().mode==='点击'&&last().metrics.score+last().metrics.errors===1,'stroop')
@@ -174,6 +222,14 @@ async function exercise(){
   setup()
   check($('.visionExamples')&&$('.numberExample').children.length===4,'visual setup')
   $('#play .primary').click()
+  const waitForNext=async(delay)=>{
+   const old=$('.visionField')
+   check(!$('#play .primary'),'no confirmation')
+   await new Promise(resolve=>timeout(resolve,delay-50))
+   check(old.isConnected,'feedback stays visible')
+   await new Promise(resolve=>timeout(resolve,100))
+   check(!old.isConnected,'automatic progression')
+  }
   const missed=new Set()
   while(missed.size<2){
    const motion=$('.motion')
@@ -185,15 +241,17 @@ async function exercise(){
    }else{
     const sorted=all('.digit').sort((a,b)=>b.textContent-a.textContent)
     sorted[0].click()
-    check($('.sorted span').textContent===sorted[0].textContent&&!$('.visionNext button'),'partial sort')
+    check($('.sorted span').textContent===sorted[0].textContent&&!$('.visionFeedback').textContent,'partial sort')
     sorted[2].click()
     check($('.visionFeedback').textContent.includes(sorted.map(b=>b.textContent).join(' → ')),'sort correction')
    }
    check($('.wrong')&&!$('.visionChoices button:enabled,.digit:enabled'),'locked after mistake')
    missed.add(Boolean(motion))
-   $('#play .primary').click()
+   if(missed.size<2)await waitForNext(1400)
   }
   setup()
+  await new Promise(resolve=>timeout(resolve,1500))
+  check($('.visionExamples'),'exit cancels pending transition')
   const store=Storage.prototype.setItem
   Storage.prototype.setItem=()=>{throw Error('storage unavailable')}
   $('#play .primary').click()
@@ -215,12 +273,12 @@ async function exercise(){
    }else{
     check(new Set(all('.digit').map(b=>b.textContent)).size===4&&new Set(all('.digit').map(b=>getComputedStyle(b).fontSize)).size===4,'distinct stimuli')
    }
-   check(play.scrollWidth<=innerWidth&&$('.visionNext').getBoundingClientRect().bottom-play.getBoundingClientRect().top<=innerHeight,'visual layout')
+   check(play.scrollWidth<=innerWidth&&$('.visionFeedback').getBoundingClientRect().bottom-play.getBoundingClientRect().top<=innerHeight,'visual layout')
    now+=motion?900:2000
    if(motion)all('#play .pick')[+motion.className.at(-1)].click()
    else all('.digit').sort((a,b)=>b.textContent-a.textContent).forEach(b=>b.click())
    now+=8000
-   $('#play .primary').click()
+   await waitForNext(500)
   }
   check(last().metrics.times.join()==='20000,9000'&&last().metrics.correct.join()==='10,10','visual timing')
   check($('#saveWarning')&&$('.vision .timeScore').textContent.startsWith('100')&&all('.vision .gridStats strong').every(b=>b.textContent==='100%')&&data.history.length===8,'unsaved result')
@@ -377,7 +435,7 @@ try{
  const chrome=process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'chromium')
  for(const width of [390,768,1280,1440]){
   writeFileSync(path,`<body><script>onmessage=e=>document.body.textContent=e.data</script><iframe width="${width}" height="840" src="game.html#${width}"></iframe></body>`)
-  const output=execFileSync(chrome,['--headless','--disable-gpu','--no-first-run','--user-data-dir='+join(dir,String(width)),'--window-size='+width+',840','--virtual-time-budget=1500','--dump-dom',pathToFileURL(path).href],{encoding:'utf8',maxBuffer:24000000,timeout:30000})
+  const output=execFileSync(chrome,['--headless','--disable-gpu','--no-first-run','--user-data-dir='+join(dir,String(width)),'--window-size='+width+',840','--virtual-time-budget=23000','--dump-dom',pathToFileURL(path).href],{encoding:'utf8',maxBuffer:24000000,timeout:30000})
   if(!output.includes('<body>GROWTH_PASS</body>'))throw Error(output.slice(-480))
   console.log(width,'PASS')
  }

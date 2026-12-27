@@ -4,7 +4,7 @@ const goals=['专注力','记忆力','反应速度','逻辑推理','抑制控制
 const play=$('#play'),modal=$('#modal')
 const key='mindflow.moon.1'
 const day=()=>new Date().toLocaleDateString('sv-SE')
-let data={targets:[0,1,2],history:[],less:matchMedia('(prefers-reduced-motion: reduce)').matches,board:null,rainbow:false,reverse:false,difficulty:0}
+let data={uiSound:true,gridSound:true,targets:[0,1,2],history:[],less:matchMedia('(prefers-reduced-motion: reduce)').matches,board:null,rainbow:false,reverse:false,difficulty:0}
 function loadProgress(){
  let stored
  try{stored=JSON.parse(localStorage.getItem(key))}catch{return}
@@ -106,9 +106,34 @@ $('#adjust').onclick=()=>{
  goals.forEach((v,j)=>button(v,()=>{a=a.includes(j)?a.filter(n=>n!==j):[...a,j];update()},'pick',modal.querySelector('.picks')))
  update();button('确认目标',()=>{data.targets=a;save();refresh();modal.close()},'primary',modal)
 }
+// Capture before navigation replaces the clicked control. A checkbox label forwards
+// its click to the input, so handle the change only once.
+for(const root of [home,modal,play]){
+ root.addEventListener('click',e=>{
+  const control=e.target.closest('button:enabled,summary')
+  if(!control)return
+  if(root===play){
+   if(play.classList.contains('schulte')&&!control.classList.contains('square')&&data.gridSound)clickTone('menu')
+  }else if(data.uiSound)clickTone('menu')
+ },true)
+}
+modal.addEventListener('change',e=>{
+ if(data.uiSound&&e.target.matches('select,#lessMotion'))clickTone('menu')
+})
 $('#settings').onclick=()=>{
- show('设置','<label><input type="checkbox" '+(data.less?'checked':'')+'> 减少动态效果</label><p>训练记录与数独存档只保存在当前浏览器。清除站点数据会移除记录。</p>')
- modal.querySelector('input').onchange=e=>{data.less=e.target.checked;stage.less(data.less);save()}
+ show('设置',`
+  <p><label><input id="lessMotion" type="checkbox" ${data.less?'checked':''}> 减少动态效果</label></p>
+  <p><label><input id="uiSound" type="checkbox" ${data.uiSound?'checked':''}> 首页与菜单点击音效</label></p>
+  <p><label><input id="gridSound" type="checkbox" ${data.gridSound?'checked':''}> 舒尔特方格点击音效</label></p>
+  <p>训练记录与数独存档只保存在当前浏览器。清除站点数据会移除记录。</p>`)
+ $('#lessMotion').onchange=e=>{data.less=e.target.checked;stage.less(data.less);save()}
+ for(const key of ['uiSound','gridSound']){
+  $('#'+key).onchange=e=>{
+   data[key]=e.target.checked
+   save()
+   if(data[key])clickTone(key==='uiSound'?'menu':'correct')
+  }
+ }
 }
 // Keep the display text for older saves. Compare only records with the same rules.
 function seriesKey(x){
@@ -538,6 +563,38 @@ function resultActions(panel,replay,options){
  button(options,setup,'soft',actions)
  button('返回观星台',exit,'soft',actions)
 }
+// Keep one low-latency context. A short envelope lets the last tap ring out on the result screen.
+let clickAudio
+const clickSounds={
+ menu:{from:1080,to:650,duration:.055,peak:.10},
+ correct:{from:960,to:720,duration:.075,peak:.14},
+ mistake:{from:320,to:165,duration:.11,peak:.14}
+}
+function gridClick(correct){
+ if(data.gridSound)clickTone(correct?'correct':'mistake')
+}
+function clickTone(kind){
+ const {from,to,duration,peak}=clickSounds[kind]
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext
+  if(!Audio)return
+  if(!clickAudio||clickAudio.state==='closed')clickAudio=new Audio({latencyHint:'interactive'})
+  const ctx=clickAudio
+  if(ctx.state!=='running')ctx.resume().catch(()=>{})
+  const tone=ctx.createOscillator(),volume=ctx.createGain()
+  const t=ctx.currentTime,end=t+duration
+  tone.frequency.setValueAtTime(from,t)
+  tone.frequency.exponentialRampToValueAtTime(to,t+.035)
+  volume.gain.setValueAtTime(0,t)
+  volume.gain.linearRampToValueAtTime(peak,t+.003)
+  volume.gain.exponentialRampToValueAtTime(.0001,end)
+  tone.connect(volume).connect(ctx.destination)
+  tone.start(t)
+  tone.stop(end)
+ }catch{
+  // A blocked audio device must not interrupt the exercise.
+ }
+}
 function schulte(){
  const n=gridSize,vals=shuffled(sequence(n*n)),step=data.reverse?-1:1
  const mode=gridMode()
@@ -555,6 +612,7 @@ function schulte(){
  for(const [index,v] of vals.entries()){
   const b=button(v+1,()=>{
    const good=v+1===target
+   gridClick(good)
    b.animate([{background:good?'#367965':'#984459'},{background:'#172640'}],280)
    clearTimeout(warning)
    feedback.textContent=''
@@ -922,7 +980,7 @@ function visual(){
  let order
  do{order=shuffled(sequence(20).map(i=>i%2)).join('')}while(/000|111/.test(order))
  const correct=[0,0],times=[0,0],words=['变大','变小','旋转','静止']
- let q=0,started,elapsed,graded
+ let q=0,started,elapsed,graded,advanceTimer
  function visibility(){
   if(graded)return
   if(document.hidden){
@@ -931,7 +989,10 @@ function visual(){
   }else if(started==null)started=performance.now()
  }
  document.addEventListener('visibilitychange',visibility)
- cleanup=()=>document.removeEventListener('visibilitychange',visibility)
+ cleanup=()=>{
+  clearTimeout(advanceTimer)
+  document.removeEventListener('visibilitychange',visibility)
+ }
  function load(){
   if(q===20)return finish('得分 '+5*(correct[0]+correct[1])+'　排序 '+correct[0]+'/10　动作 '+correct[1]+'/10','交替 20 题',{correct,times})
   const type=Number(order[q])
@@ -942,8 +1003,7 @@ function visual(){
     <p>${type?'看动作，忽略词义':'看数值，忽略字号'}</p></div>
    <div class="visionField"></div>
    <div class="visionChoices"></div>
-   <div class="visionFeedback" role="status"></div>
-   <div class="visionNext"></div>`)
+   <div class="visionFeedback" role="status"></div>`)
   play.className='vision searching'
   const field=$('.visionField'),choices=$('.visionChoices')
   let solution
@@ -956,7 +1016,7 @@ function visual(){
    play.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
    field.classList.add('answered')
    $('.visionFeedback').textContent=ok?'回答正确　+5 分':(type?'实际动作　':'正确顺序　')+solution
-   button(q===20?'查看成绩':'下一题',load,'primary',$('.visionNext')).focus({preventScroll:true})
+   advanceTimer=setTimeout(load,ok?500:1400)
   }
   if(type){
    const [action,word]=shuffled(sequence(4))
