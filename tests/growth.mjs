@@ -9,7 +9,12 @@ async function exercise(){
  const check=(ok,name)=>{if(!ok)throw Error(name)}
  const all=sel=>Array.from(document.querySelectorAll(sel))
  const last=()=>data.history.at(-1)
+ const {gridClick,start:schulte}=games[0]
+ const {inkNames,inkColors,start:stroop}=games[1]
+ const {patterns,solveLogic,newPuzzle,creditPractice,start:sudoku}=games[2]
  try{
+  check(names.join('|')==='舒尔特方格|Stroop 训练|数独|听觉训练|视觉训练','persisted game order')
+  check(games.every(g=>[g.setup,g.start,g.result].every(fn=>typeof fn==='function')),'game interface')
   check(innerWidth===Number(location.hash.slice(1)),'viewport width '+innerWidth)
   check(!data.targets.length&&$('#targets').textContent==='综合训练'&&all('.game').length===5,'new user home')
   const adjust=$('#adjust'),style=getComputedStyle(adjust)
@@ -109,7 +114,7 @@ async function exercise(){
    check(guideAudio&&b.textContent==='停止讲解'&&rect.width>=44&&rect.height>=44,'first guide '+current)
    check(tools.left>=$('#back').getBoundingClientRect().right&&tools.right<=innerWidth&&tools.bottom<=$('.gridPanel').getBoundingClientRect().top,'help layout '+current)
    const playing=narration
-   check(playing.text===guideText[current]&&playing.lang==='zh-CN','guide text and language')
+   check(playing.text===games[current].guide&&playing.lang==='zh-CN','guide text and language')
    b.click()
    check(!guideAudio&&playing.stopped&&b.title==='听玩法','stop guide')
    b.click()
@@ -120,7 +125,7 @@ async function exercise(){
    b.click()
    const beforeHelp=JSON.stringify(data)
    $('.whyButton').click()
-   check(modal.open&&!guideAudio&&narration.stopped&&$('.why .tag').textContent===principles[current].topic,'open principle and stop speech')
+   check(modal.open&&!guideAudio&&narration.stopped&&$('.why .tag').textContent===games[current].principle.topic,'open principle and stop speech')
    $('.why summary').click()
    check($('.why details').open&&all('.why a').length>=2&&all('.why a').every(a=>a.protocol==='https:'&&a.target==='_blank'),'research sources')
    check(modal.scrollWidth<=modal.clientWidth+1,'principle fits viewport')
@@ -318,7 +323,7 @@ async function exercise(){
   const interrupted=pending
   $('.ruleSpeaker').click()
   interrupted.onend()
-  check(guideAudio&&pending.text===guideText[3]&&!$('.soundCheck+.soft').disabled,'guide interrupts preview')
+  check(guideAudio&&pending.text===games[3].guide&&!$('.soundCheck+.soft').disabled,'guide interrupts preview')
   const oldGuide=pending
   $('.soundCheck+.soft').click()
   oldGuide.onerror()
@@ -597,13 +602,17 @@ async function exercise(){
 const dir=mkdtempSync(join(tmpdir(),'mindflow-'))
 try{
  const path=join(dir,'test.html')
- const html=readFileSync('dist/脑序-Mind-Flow.html','utf8')
+ const source=process.argv.includes('--source')
+ const html=source
+  ?readFileSync('index.html','utf8').replace('<head>',()=>'<head><base href="'+pathToFileURL(process.cwd()+'/').href+'">')
+  :readFileSync('dist/脑序-Mind-Flow.html','utf8')
+ if(!source&&/<script[^>]+src=|<link rel="stylesheet"|assets\/[^'"]+\.png/.test(html))throw Error('Bundle still contains external files')
  writeFileSync(join(dir,'game.html'),html.replace('</body>',()=>'<script>('+exercise+')()</script></body>'))
  const chrome=process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'chromium')
  for(const width of [390,768,1280,1440]){
   writeFileSync(path,`<body><script>onmessage=e=>document.body.textContent=e.data</script><iframe width="${width}" height="840" src="game.html#${width}"></iframe></body>`)
   const output=execFileSync(chrome,['--headless','--disable-gpu','--no-first-run','--user-data-dir='+join(dir,String(width)),'--window-size='+width+',840','--virtual-time-budget=23000','--dump-dom',pathToFileURL(path).href],{encoding:'utf8',maxBuffer:24000000,timeout:30000})
   if(!output.includes('<body>GROWTH_PASS</body>'))throw Error(output.slice(-480))
-  console.log(width,'PASS')
+  console.log(source?'index':'dist',width,'PASS')
  }
 }finally{rmSync(dir,{recursive:true,force:true})}
