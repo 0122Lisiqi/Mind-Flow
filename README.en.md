@@ -10,7 +10,11 @@
 
 </div>
 
-**Mind Flow is a personal brain practice tool that runs in your browser.** It puts together a short daily plan for practicing attention, memory, reaction speed, reasoning, and the ability to resist distractions. Follow the plan or pick a single exercise, then come back to see how your performance has changed.
+**🧠 Mind Flow is a browser-based brain training platform inspired by cognitive science.**
+
+Mind Flow helps you shift from passively taking in information to actively thinking it through. With engaging daily exercises and personalized progress tracking, you can practice focusing your attention, using your memory, and reasoning through problems.
+
+Mind Flow turns five areas of practice into a few short challenges each day. You’ll work on attention, memory, reaction speed, logical reasoning, and the ability to tune out distractions. Follow today’s plan or pick just one exercise, then come back in a few days to see what’s changed.
 
 ## Why we built Mind Flow
 
