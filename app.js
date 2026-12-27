@@ -90,7 +90,14 @@ function refresh(){
  let t=data.targets
  $('#targets').textContent=!t.length?'综合训练':t.length>3?t.length+' 项训练目标':t.map(i=>goals[i]).join(' · ')
  const p=plan(),n=p.filter(done).length
- $('#brief').textContent=n?'已完成 '+n+' / '+p.length+' 项'+(n<p.length?'　·　下一项 '+names[next()]:'　✦'):p.length+' 项训练　·　首项 '+names[p[0]]
+ const brief=$('#brief')
+ $('#dailyInfo').classList.toggle('aligned',!t.length&&!n)
+ if(n)brief.textContent='已完成 '+n+' / '+p.length+' 项'+(n<p.length?'　·　下一项 '+names[next()]:'　✦')
+ else{
+  const count=document.createElement('span')
+  count.textContent=p.length+' 项训练　·　'
+  brief.replaceChildren(count,'首项 '+names[p[0]])
+ }
  $('#start strong').textContent=n===0?'开始训练':n<p.length?'继续训练':'今日已完成'
  links.forEach((b,i)=>{let d=done(i);b.classList.toggle('done',d);b.querySelector('i').textContent=d?'✦':'0'+(i+1)})
 }
@@ -634,7 +641,7 @@ function stroopSetup(){
  const panel=trainingPanel(names[1])
  panel.insertAdjacentHTML('beforeend',`
   <p class="gridRule">色词干扰 · 8 种颜色 · 60 秒</p>
-  <div class="inkExample"><strong style="color:${inkColors[1]}">红</strong><span>→</span><div>正确回答<b>蓝</b></div></div>
+  <div class="inkExample"><div>看到的字<strong style="color:${inkColors[1]}">红</strong></div><span aria-hidden="true">→</span><div>正确回答<b>蓝</b></div></div>
   <p class="inkRule">只说字体的颜色，忽略字的意思。</p>`)
  if(speechEngine()){
   button('语音开始',()=>stroop(true),'primary',panel)
@@ -948,7 +955,7 @@ function visualSetup(){
  panel.insertAdjacentHTML('beforeend',`
   <p class="gridRule">两种任务混排，各 10 题，每题 5 分。</p>
   <div class="visionExamples">
-   <div><strong>数字排序</strong><span>忽略字号，按数值从大到小点</span>
+   <div><strong>数字排序</strong><span>答题时字号会变化，按数值从大到小点</span>
     <div class="numberExample"><b>3</b><b>8</b><b>1</b><b>6</b></div>
     <small>依次点 8 → 6 → 3 → 1</small></div>
    <div><strong>动作判断</strong><span>忽略词义，选择文字的实际动作</span>

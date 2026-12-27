@@ -12,6 +12,13 @@ async function exercise(){
  try{
   check(innerWidth===Number(location.hash.slice(1)),'viewport width '+innerWidth)
   check(!data.targets.length&&$('#targets').textContent==='综合训练'&&all('.game').length===5,'new user home')
+  const adjust=$('#adjust'),style=getComputedStyle(adjust)
+  check(style.borderRadius==='2px'&&style.borderRightStyle==='solid'&&getComputedStyle(adjust,'::after').content!=='none','visible goal button')
+  const bounds=adjust.getBoundingClientRect()
+  check(bounds.right<=innerWidth&&bounds.bottom<=$('#brief').getBoundingClientRect().top&&adjust.scrollWidth<=adjust.clientWidth,'goal button layout')
+  const firstItem=document.createRange()
+  firstItem.selectNodeContents($('#brief').lastChild)
+  check(Math.abs(firstItem.getBoundingClientRect().left-bounds.left)<1,'balanced goal aligns with first item')
   const coverage=[[0,1,2,4],[3],[0,1,4],[2],[1,4]]
   for(let mask=0;mask<32;mask++){
    const targets=sequence(5).filter(i=>mask&(1<<i))
@@ -27,6 +34,7 @@ async function exercise(){
   options[3].click();options[1].click()
   check($('#preview').textContent===names[3]+'　→　'+names[2],'preview order')
   $('#modal .primary').click()
+  check(!$('#dailyInfo').classList.contains('aligned')&&getComputedStyle($('.goal')).display==='flex','custom goals flow naturally')
   data.targets=[];loadProgress()
   check(plan().join()==='3,2'&&$('#brief').textContent.includes('2 项训练'),'remember saved targets')
   data.targets=[];save();refresh()
@@ -146,6 +154,13 @@ async function exercise(){
   const interval=window.setInterval
   let tick
   window.setInterval=f=>{tick=f}
+  setup()
+  const lining=el=>getComputedStyle(el).fontVariantNumeric.includes('lining-nums')&&getComputedStyle(el).fontVariantNumeric.includes('tabular-nums')
+  check(lining($('.gridRule')),'Stroop rule figures')
+  const cue=$('.inkExample strong'),answer=$('.inkExample b')
+  const centerY=el=>el.getBoundingClientRect().top+el.getBoundingClientRect().height/2
+  check(getComputedStyle(cue).font===getComputedStyle(answer).font&&
+   [answer,$('.inkExample span')].every(el=>Math.abs(centerY(el)-centerY(cue))<1),'Stroop example typography and alignment')
   stroop(false)
   $('.answers button').click()
   check(!taps,'no menu audio in Stroop')
@@ -238,6 +253,13 @@ async function exercise(){
   const press=key=>window.dispatchEvent(new KeyboardEvent('keydown',{key}))
   const typeAnswer=()=>[...spoken].reverse().forEach(press)
   setup()
+  const sampleDigits=el=>{
+   const s=getComputedStyle(el)
+   return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight].join('|')
+  }
+  const sampleFont=sampleDigits($('.earDemo b'))
+  const alignedDigits=els=>els.every(el=>lining(el)&&sampleDigits(el)===sampleFont&&el.getBoundingClientRect().top===els[0].getBoundingClientRect().top)
+  check(alignedDigits(all('.earDemo b'))&&$('.earDemo').scrollWidth<=$('.earDemo').clientWidth,'aligned hearing examples')
   $('.soundCheck+.soft').click()
   check(spoken.join('')==='3816','preview playback')
   let pending
@@ -296,6 +318,7 @@ async function exercise(){
   current=4
   setup()
   check($('.visionExamples')&&$('.numberExample').children.length===4,'visual setup')
+  check(alignedDigits(all('.numberExample b')),'matching visual and hearing digits')
   $('#play .primary').click()
   const waitForNext=async(delay)=>{
    const old=$('.visionField')
