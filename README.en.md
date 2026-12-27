@@ -72,8 +72,8 @@ The interface and audio instructions are in Simplified Chinese.
     <th width="50%">Training radar · Compare results with sample data</th>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/daily-plan.jpg" width="100%" alt="The home screen with a daily plan and free practice"></td>
-    <td width="50%"><img src="docs/images/growth.jpg" width="100%" alt="Sample chart showing recent performance alongside a personal baseline"></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/0122Lisiqi/Mind-Flow/main/docs/images/daily-plan.jpg" width="100%" alt="The home screen with a daily plan and free practice"></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/0122Lisiqi/Mind-Flow/main/docs/images/growth.jpg" width="100%" alt="Sample chart showing recent performance alongside a personal baseline"></td>
   </tr>
 </table>
 

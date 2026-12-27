@@ -70,8 +70,8 @@
     <th width="50%">训练雷达图 · 回顾个人变化（示例数据）</th>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/daily-plan.jpg" width="100%" alt="首页的今日计划与自由训练入口"></td>
-    <td width="50%"><img src="docs/images/growth.jpg" width="100%" alt="用内置示例对比近期表现与个人起点"></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/0122Lisiqi/Mind-Flow/main/docs/images/daily-plan.jpg" width="100%" alt="首页的今日计划与自由训练入口"></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/0122Lisiqi/Mind-Flow/main/docs/images/growth.jpg" width="100%" alt="用内置示例对比近期表现与个人起点"></td>
   </tr>
 </table>
 
