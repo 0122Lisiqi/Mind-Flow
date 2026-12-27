@@ -398,3 +398,12 @@ dialog:has(.growth){width:min(890px,96vw);max-height:93svh;padding:24px clamp(10
  .puzzle.searching .bar{left:58%;right:2%}
  .puzzle.searching .puzzleHead{height:46px;display:flex;align-items:center;justify-content:center;gap:6px}
 }
+
+/* Play rules on demand without moving the title or example. */
+.gridPanel{position:relative}
+.gridPanel .ruleSpeaker{position:absolute;right:14px;top:16px;width:44px;height:44px;display:grid;place-items:center;color:#ffdb9a;border-radius:50%}
+.ruleSpeaker:is(:hover,:focus-visible,.speaking){color:#fff1cd;background:#ffd89d12}
+.ruleSpeaker.pulse path:last-child{animation:guideWave 1.15s ease-in-out infinite alternate}
+@keyframes guideWave{to{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.ruleSpeaker.pulse path:last-child{animation:none}}
+@media(max-width:900px),(max-aspect-ratio:6/5){.gridPanel .ruleSpeaker{top:12px}}

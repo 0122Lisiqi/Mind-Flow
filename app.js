@@ -4,7 +4,7 @@ const goals=['专注力','记忆力','反应速度','逻辑推理','抑制控制
 const play=$('#play'),modal=$('#modal')
 const key='mindflow.moon.1'
 const day=()=>new Date().toLocaleDateString('sv-SE')
-let data={uiSound:true,gridSound:true,targets:[],history:[],less:matchMedia('(prefers-reduced-motion: reduce)').matches,board:null,rainbow:false,reverse:false,difficulty:0}
+let data={autoGuide:true,guided:[],uiSound:true,gridSound:true,targets:[],history:[],less:matchMedia('(prefers-reduced-motion: reduce)').matches,board:null,rainbow:false,reverse:false,difficulty:0}
 function loadProgress(){
  let stored
  try{stored=JSON.parse(localStorage.getItem(key))}catch{return}
@@ -130,7 +130,7 @@ $('#adjust').onclick=()=>{
 for(const root of [home,modal,play]){
  root.addEventListener('click',e=>{
   const control=e.target.closest('button:enabled,summary')
-  if(!control)return
+  if(!control||control.classList.contains('ruleSpeaker'))return
   if(root===play){
    if(play.classList.contains('schulte')&&!control.classList.contains('square')&&data.gridSound)clickTone('menu')
   }else if(data.uiSound)clickTone('menu')
@@ -142,9 +142,11 @@ modal.addEventListener('change',e=>{
 $('#settings').onclick=()=>{
  show('设置',`
   <p><label><input id="lessMotion" type="checkbox" ${data.less?'checked':''}> 减少动态效果</label></p>
+  <p><label><input id="autoGuide" type="checkbox" ${data.autoGuide?'checked':''}> 首次进入每款训练时自动讲解玩法</label></p>
   <p><label><input id="uiSound" type="checkbox" ${data.uiSound?'checked':''}> 首页与菜单点击音效</label></p>
   <p><label><input id="gridSound" type="checkbox" ${data.gridSound?'checked':''}> 舒尔特方格点击音效</label></p>
   <p>训练记录与数独存档只保存在当前浏览器。清除站点数据会移除记录。</p>`)
+ $('#autoGuide').onchange=e=>{data.autoGuide=e.target.checked;save()}
  $('#lessMotion').onchange=e=>{data.less=e.target.checked;stage.less(data.less);save()}
  for(const key of ['uiSound','gridSound']){
   $('#'+key).onchange=e=>{
@@ -438,20 +440,93 @@ function enter(i,fromPlan){
  stage.enter(()=>{play.hidden=false;setup()})
 }
 function exit(){
+ stopGuide()
  cleanup();cleanup=()=>{};play.hidden=true;play.replaceChildren();refresh();stage.back(won);won=false;scrollTo(0,0)
 }
 function screen(markup=''){
+ stopGuide()
  play.className=''
  play.innerHTML='<div class="bar"><button id="back">← 返回首页</button><span>'+names[current]+'</span></div>'+markup
  $('#back').onclick=exit;scrollTo(0,0)
 }
+// Guide playback belongs only to the preparation screen, never to a score or a run.
+const guideText=[
+ '请按照数字顺序，依次点击方格中的数字。保持专注，尽量又快又准确地完成挑战。',
+ '请说出文字显示的颜色，忽略文字本身的意思。比如，你看到一个蓝色的红字，就应该回答蓝色。',
+ '请在空格中填入一到九的数字，让每一行、每一列，以及每个九宫格内的数字都不重复。',
+ '仔细听接下来的一串数字，然后倒过来输入。比如听到三、八、一、六，就输入六、一、八、三。',
+ '遇到数字时，忽略字体大小，按照数字从大到小点击。遇到文字时，忽略词义，判断文字实际做出的动作。'
+]
+let guideAudio=null
+function stopGuide(){
+ if(!guideAudio)return
+ const active=guideAudio
+ guideAudio=null
+ active.reset()
+ window.speechSynthesis?.cancel()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopGuide()})
+addEventListener('pagehide',stopGuide)
+function attachGuide(){
+ const i=current,panel=$('.gridPanel')
+ const speaker=button('',()=>guideAudio?stopGuide():listen(),'ruleSpeaker',panel)
+ speaker.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.3 9.3 0 0 1 0 13"/></svg>'
+ function state(active){
+  speaker.title=active?'停止讲解':'听玩法'
+  speaker.setAttribute('aria-label',speaker.title)
+  speaker.classList.toggle('speaking',active)
+  speaker.classList.toggle('pulse',active&&!data.less)
+ }
+ function listen(){
+  const demo=panel.querySelector('.soundCheck+.soft:disabled')
+  if(demo){
+   cleanup()
+   demo.disabled=false
+   demo.textContent='试听 3 8 1 6'
+   panel.querySelector('.soundCheck').textContent='请打开声音，试听示例数字。'
+  }
+  const synth=window.speechSynthesis
+  if(!synth||!window.SpeechSynthesisUtterance){
+   notify('当前浏览器不支持语音讲解，请查看页面上的玩法说明。')
+   return
+  }
+  const speech=new SpeechSynthesisUtterance(guideText[i])
+  speech.lang='zh-CN'
+  speech.rate=.95
+  const voices=synth.getVoices?.().filter(v=>/^zh[-_](CN|Hans)/i.test(v.lang))||[]
+  const local=voices.filter(v=>v.localService)
+  const preferred=local.find(v=>/Tingting|婷婷|Xiaoxiao|晓晓/i.test(v.name))||local.find(v=>v.default)
+  if(preferred)speech.voice=preferred
+  else if(local.length===1)speech.voice=local[0]
+  state(true)
+  const active=guideAudio={reset(){clearTimeout(watch);state(false)}}
+  const watch=setTimeout(failed,30000)
+  function failed(){
+   if(active!==guideAudio)return
+   stopGuide()
+   notify('讲解未能播放，请检查设备中文语音后再试。')
+  }
+  speech.onstart=()=>{
+   if(active!==guideAudio||data.guided[i])return
+   data.guided[i]=true
+   save()
+  }
+  speech.onend=()=>{
+   if(active!==guideAudio)return
+   guideAudio=null
+   active.reset()
+  }
+  speech.onerror=failed
+  try{synth.speak(speech)}catch{failed()}
+ }
+ state(false)
+ if(data.autoGuide&&!data.guided[i]&&!document.hidden)listen()
+}
 function setup(){
  cleanup();cleanup=()=>{}
- if(current===0)return gridSetup()
- if(current===1)return stroopSetup()
- if(current===2)return sudokuSetup()
- if(current===3)return auditorySetup()
- return visualSetup()
+ const prepare=[gridSetup,stroopSetup,sudokuSetup,auditorySetup,visualSetup]
+ prepare[current]()
+ attachGuide()
 }
 function finish(result,mode,metrics,version=1){
  const before=next()
@@ -840,6 +915,7 @@ function auditorySetup(){
   <p class="earRules">每局 12 题，从 4 位开始，最高 7 位。<br>连对两题升一级，连错两题降一级。<br>可以重听，重听后答对不计入连对。</p>
   <div class="soundCheck" role="status">请打开声音，试听示例数字。</div>`)
  const demo=button('试听 3 8 1 6',()=>{
+  stopGuide()
   demo.disabled=true
   $('.soundCheck').textContent='正在播放示例…'
   read('3816',error=>{
@@ -955,7 +1031,7 @@ function visualSetup(){
  panel.insertAdjacentHTML('beforeend',`
   <p class="gridRule">两种任务混排，各 10 题，每题 5 分。</p>
   <div class="visionExamples">
-   <div><strong>数字排序</strong><span>答题时字号会变化，按数值从大到小点</span>
+   <div><strong>数字排序</strong><span>忽略字体大小，按数字从大到小点击</span>
     <div class="numberExample"><b>3</b><b>8</b><b>1</b><b>6</b></div>
     <small>依次点 8 → 6 → 3 → 1</small></div>
    <div><strong>动作判断</strong><span>忽略词义，选择文字的实际动作</span>
@@ -1005,7 +1081,7 @@ function visual(){
    <div class="visionHead"><span>第 ${q+1} / 20 题</span><b>${type?'动作判断':'数字排序'}</b></div>
    <progress aria-label="题目进度" max="20" value="${q+1}"></progress>
    <div class="visionRule" role="status"><h2>${type?'文字在做什么动作？':'按数值从大到小点击'}</h2>
-    <p>${type?'看动作，忽略词义':'看数值，忽略字号'}</p></div>
+    <p>${type?'看动作，忽略词义':'看数字，忽略字体大小'}</p></div>
    <div class="visionField"></div>
    <div class="visionChoices"></div>
    <div class="visionFeedback" role="status"></div>`)

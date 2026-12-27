@@ -84,6 +84,44 @@ async function exercise(){
   let now=100
   performance.now=()=>now
   play.hidden=false
+  // Guide state is scoped to each game and must never mark a training run.
+  const historySize=data.history.length
+  const nativeSpeech=window.SpeechSynthesisUtterance
+  let narration
+  Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+   speak(u){narration=u;u.onstart()},
+   cancel(){if(narration)narration.stopped=true}
+  }})
+  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+  data.autoGuide=false
+  setup()
+  check(!guideAudio,'guide opt-out')
+  data.autoGuide=true
+  const readGuide=window.speechSynthesis.speak
+  window.speechSynthesis.speak=u=>u.onerror()
+  setup()
+  check(!guideAudio&&!data.guided[0]&&$('.ruleSpeaker').title==='听玩法','failed playback can retry')
+  window.speechSynthesis.speak=readGuide
+  for(current=0;current<5;current++){
+   setup()
+   const b=$('.ruleSpeaker'),rect=b.getBoundingClientRect()
+   check(guideAudio&&b.title==='停止讲解'&&rect.width===44&&rect.height===44&&rect.bottom<=$('.gridPanel h2').getBoundingClientRect().top,'first guide and placement '+current)
+   const playing=narration
+   check(playing.text===guideText[current]&&playing.lang==='zh-CN','guide text and language')
+   b.click()
+   check(!guideAudio&&playing.stopped&&b.title==='听玩法','stop guide')
+   b.click()
+   playing.onend()
+   check(guideAudio&&narration!==playing,'replay protected from stale callbacks')
+   narration.onend()
+   setup()
+   check(!guideAudio&&JSON.parse(localStorage.getItem(key)).guided[current],'remember guide '+current)
+  }
+  check(data.history.length===historySize,'guides do not score')
+  current=0
+  cleanup()
+  delete window.speechSynthesis
+  window.SpeechSynthesisUtterance=nativeSpeech
   data.history=[{day:day(),i:0,result:'5×5 正序单色　旧成绩'}]
   // Render the two click sounds without playing through the test device.
   const renderTap=async correct=>{
@@ -264,6 +302,15 @@ async function exercise(){
   check(spoken.join('')==='3816','preview playback')
   let pending
   synth.speak=u=>{pending=u}
+  $('.soundCheck+.soft').click()
+  const interrupted=pending
+  $('.ruleSpeaker').click()
+  interrupted.onend()
+  check(guideAudio&&pending.text===guideText[3]&&!$('.soundCheck+.soft').disabled,'guide interrupts preview')
+  const oldGuide=pending
+  $('.soundCheck+.soft').click()
+  oldGuide.onerror()
+  check(!guideAudio&&pending.text==='3'&&$('.soundCheck+.soft').disabled,'preview interrupts guide')
   const random=Math.random
   Math.random=()=>.9999
   $('#play .primary').click()
@@ -462,7 +509,7 @@ async function exercise(){
   // Verify recognition callbacks with a deterministic engine, without microphone access.
   const sessions=[]
   window.SpeechRecognition=class{
-   start(){sessions.push(this)}
+   start(){check(!guideAudio,'guide stopped before microphone');sessions.push(this)}
    abort(){this.aborted=true;this.onend()}
    emit(text,index=0,final=true){
     const results=Array(index+1)
@@ -479,7 +526,11 @@ async function exercise(){
   })]
   const count=data.history.length
   setup()
+  synth.speak=u=>u.onstart()
+  $('.ruleSpeaker').click()
+  check(guideAudio,'Stroop guide playing')
   $('.gridPanel .primary').click()
+  synth.speak=normal
   now+=5000;tick()
   check($('progress').value===60&&!$('.inkPick'),'mic waiting')
   sessions[0].onerror({error:'not-allowed'})
