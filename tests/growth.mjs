@@ -11,6 +11,28 @@ async function exercise(){
  const last=()=>data.history.at(-1)
  try{
   check(innerWidth===Number(location.hash.slice(1)),'viewport width '+innerWidth)
+  check(!data.targets.length&&$('#targets').textContent==='综合训练'&&all('.game').length===5,'new user home')
+  const coverage=[[0,1,2,4],[3],[0,1,4],[2],[1,4]]
+  for(let mask=0;mask<32;mask++){
+   const targets=sequence(5).filter(i=>mask&(1<<i))
+   const games=plan(targets)
+   check(games.length>=2&&games.length<=3&&new Set(games).size===games.length,'plan length '+mask)
+   check(targets.every(i=>coverage[i].some(g=>games.includes(g))),'goal coverage '+mask)
+   check(plan([...targets].reverse()).join()===games.join(),'selection order '+mask)
+  }
+  check(plan([1,3]).join()==='3,2'&&plan([0,2]).join()==='0,1','focused combinations')
+  check(plan([],day()).join()!==plan([],localDay(-1)).join(),'local date rotation')
+  $('#adjust').click()
+  const options=all('.goal-options .picks .pick')
+  options[3].click();options[1].click()
+  check($('#preview').textContent===names[3]+'　→　'+names[2],'preview order')
+  $('#modal .primary').click()
+  data.targets=[];loadProgress()
+  check(plan().join()==='3,2'&&$('#brief').textContent.includes('2 项训练'),'remember saved targets')
+  data.targets=[];save();refresh()
+  creditPractice(2000,new Date(2027,0,1,0,0,0,750))
+  check(data.practiceDays['2026-12-31']===1250&&data.practice.day==='2027-01-01'&&data.practice.ms===750,'midnight split')
+  delete data.practiceDays;delete data.practice
   const sample=trainingWeeks([
    {i:0,day:'2026-12-28'},{i:0,day:'2026-12-28'},
    {i:0,day:'2026-12-27'},{i:0,day:'2026-12-20'},
@@ -105,12 +127,20 @@ async function exercise(){
    schulte()
    const buttons=all('.square').sort((a,b)=>a.textContent-b.textContent)
    buttons[1].click()
+   Object.defineProperty(document,'hidden',{value:true,configurable:true})
+   document.dispatchEvent(new Event('visibilitychange'))
+   now+=12000
+   delete document.hidden
+   document.dispatchEvent(new Event('visibilitychange'))
    now+=5000
    buttons.forEach(b=>b.click())
    check(taps===26,'one sound per tap including mistake and final tile')
    check(last().metrics.errors===1&&last().metrics.ms===5000,'grid metrics')
    check(Boolean($('.comparison')?.textContent.includes('上次'))===(data.history.length===4),'grid grouping')
   }
+  data.targets=[0,2]
+  refresh()
+  check($('#brief').textContent.includes('1 / 2')&&next()===1&&$('#start strong').textContent==='继续训练','free practice counts once')
   taps=0
   current=1
   const interval=window.setInterval
@@ -158,17 +188,31 @@ async function exercise(){
     check(solveLogic(puzzle.givens)?.level===level&&solutions(puzzle.givens.slice())===1,'generated level and uniqueness')
    }
   })
+  data.targets=[3,4];daily=true
   setup()
+  check(!play.textContent.includes('分钟'),'no time prompt in sudoku setup')
   all('.puzzleLevels button')[1].click()
   $('.gridPanel .primary').click()
   const first=data.board.givens.indexOf(0)
   $('.puzzleTools button').click()
   $('.pad button').click()
   check(data.board.notes[first][0]===1&&!data.board.cells[first],'pencil')
-  for(let i=0;i<30;i++){now+=10000;$('.pad button').click()}
+  const beforeMilestone=$('.sudoku').getBoundingClientRect()
+  for(let i=0;i<29;i++){now+=10000;$('.pad button').click()}
+  check($('.practiceNext').hidden,'no early shortcut')
+  now+=10000;$('.pad button').click()
   check(done(2)&&!data.history.some(x=>x.i===2),'practice only')
+  const shortcut=$('.bar .practiceNext')
+  check(!shortcut.hidden&&shortcut.getAttribute('aria-label').includes(names[4])&&shortcut.textContent.includes('先练下一项'),'discreet optional shortcut')
+  check(!play.textContent.includes('分钟')&&!$('.puzzleHead [role=status]'),'no milestone prompt')
+  const afterMilestone=$('.sudoku').getBoundingClientRect()
+  check(beforeMilestone.top===afterMilestone.top&&beforeMilestone.width===afterMilestone.width,'milestone keeps board still')
+  $('.practiceNext').click()
+  check(current===4&&$('.visionExamples')&&data.board.notes[first][0]===1,'continue without losing puzzle')
+  current=2;daily=false
   setup();loadProgress();setup()
   $('.gridPanel .primary').click()
+  check($('.practiceNext').hidden,'no shortcut during free play')
   check($('.puzzleTools button').getAttribute('aria-pressed')==='true'&&$('.tile.chosen').textContent==='1','resume notes')
   all('.puzzleTools button')[1].click()
   check(!data.board.notes[first].length,'erase notes')

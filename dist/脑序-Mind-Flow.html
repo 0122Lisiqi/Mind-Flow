@@ -387,6 +387,14 @@ dialog:has(.growth){width:min(890px,96vw);max-height:93svh;padding:24px clamp(10
  #growthList{margin-bottom:12px}
  dialog:has(.growth){scrollbar-gutter:auto}
 }
+
+/* Keep the optional shortcut away from the puzzle and its controls. */
+.puzzle .practiceNext{min-height:40px;padding:0 4px;font-size:13px;font-weight:400;color:#939fb9}
+.puzzle .practiceNext:is(:hover,:focus-visible){color:#e4e6f7}
+@media(max-height:540px) and (orientation:landscape){
+ .puzzle.searching .bar{left:58%;right:2%}
+ .puzzle.searching .puzzleHead{height:46px;display:flex;align-items:center;justify-content:center;gap:6px}
+}
 </style>
 </head>
 <body>
@@ -1008,7 +1016,7 @@ const goals=['专注力','记忆力','反应速度','逻辑推理','抑制控制
 const play=$('#play'),modal=$('#modal')
 const key='mindflow.moon.1'
 const day=()=>new Date().toLocaleDateString('sv-SE')
-let data={uiSound:true,gridSound:true,targets:[0,1,2],history:[],less:matchMedia('(prefers-reduced-motion: reduce)').matches,board:null,rainbow:false,reverse:false,difficulty:0}
+let data={uiSound:true,gridSound:true,targets:[],history:[],less:matchMedia('(prefers-reduced-motion: reduce)').matches,board:null,rainbow:false,reverse:false,difficulty:0}
 function loadProgress(){
  let stored
  try{stored=JSON.parse(localStorage.getItem(key))}catch{return}
@@ -1062,18 +1070,28 @@ function show(title,body){
  modal.querySelector('.close').onclick=()=>modal.close()
  modal.showModal()
 }
-function plan(){
- const t=data.targets
- if(!t.length)return [[0,1,3],[2,4,3],[0,3,4]][Math.floor(Date.now()/86400000)%3]
- const a=[]
- if(t.includes(3))a.push(2)
- if(t.includes(1))a.push(3)
- if(t.includes(0)&&!t.includes(3))a.unshift(0)
- if(t.includes(4)||t.includes(2))a.push(t.includes(4)?4:1)
- if(t.join()==='0,1,2')return [0,1,3]
- return [...new Set([...a,...(t.includes(4)?[1]:[]),0,1,3])].slice(0,3)
+// Rotate at local midnight. Use the civil date to avoid timezone and DST offsets.
+function plan(targets=data.targets,date=day()){
+ const has=i=>targets.includes(i)
+ if(!targets.length){
+  const index=Date.parse(date+'T00:00:00Z')/86400000
+  return [[0,1,3],[2,4,3],[0,3,4]][index%3]
+ }
+ const games=[]
+ if(has(0)&&!has(3))games.push(0)
+ if(has(1))games.push(3)
+ if(has(3))games.push(2)
+ if(has(4))games.push(4)
+ else if(has(2))games.push(1)
+ if(games.length===1)games.push([1,0,0,2,1][games[0]])
+ // Keep the established order for the original three-target selection.
+ if(has(0)&&has(1)&&has(2)&&targets.length===3)return [0,1,3]
+ return games
 }
-function done(i){return data.history.some(x=>x.day===day()&&x.i===i)||i===2&&data.practice?.day===day()&&data.practice.ms>=300000}
+function done(i){
+ const today=day()
+ return data.history.some(x=>x.day===today&&x.i===i)||i===2&&data.practice?.day===today&&data.practice.ms>=300000
+}
 const next=()=>plan().find(i=>!done(i))
 const links=names.map((name,i)=>{
  const b=button('',()=>enter(i,false),'game',$('#list'))
@@ -1084,12 +1102,15 @@ function refresh(){
  let t=data.targets
  $('#targets').textContent=!t.length?'综合训练':t.length>3?t.length+' 项训练目标':t.map(i=>goals[i]).join(' · ')
  const p=plan(),n=p.filter(done).length
- $('#brief').textContent=n?'已完成 '+n+' / '+p.length+' 项'+(n<p.length?'　·　下一项 '+names[next()]:'　✦'):'3 项训练 · 约 '+(p.includes(2)?9:5)+' 分钟'
+ $('#brief').textContent=n?'已完成 '+n+' / '+p.length+' 项'+(n<p.length?'　·　下一项 '+names[next()]:'　✦'):p.length+' 项训练　·　首项 '+names[p[0]]
  $('#start strong').textContent=n===0?'开始训练':n<p.length?'继续训练':'今日已完成'
  links.forEach((b,i)=>{let d=done(i);b.classList.toggle('done',d);b.querySelector('i').textContent=d?'✦':'0'+(i+1)})
 }
 refresh()
-setInterval(()=>{if(!home.hidden)refresh()},30000)
+function refreshHome(){if(!home.hidden&&!document.hidden)refresh()}
+setInterval(refreshHome,30000)
+document.addEventListener('visibilitychange',refreshHome)
+addEventListener('pageshow',refreshHome)
 $('#start').onclick=()=>next()==null?records():enter(next(),true)
 $('#adjust').onclick=()=>{
  let a=[...data.targets]
@@ -1103,8 +1124,7 @@ $('#adjust').onclick=()=>{
  function update(){
  $('#balanced').setAttribute('aria-pressed',!a.length)
  modal.querySelectorAll('.picks .pick').forEach((b,j)=>b.setAttribute('aria-pressed',a.includes(j)))
- let prev=data.targets;data.targets=a
- $('#preview').textContent=plan().map(i=>names[i]).join('　→　');data.targets=prev
+ $('#preview').textContent=plan(a).map(i=>names[i]).join('　→　')
  }
  $('#balanced').onclick=()=>{a=[];update()}
  goals.forEach((v,j)=>button(v,()=>{a=a.includes(j)?a.filter(n=>n!==j):[...a,j];update()},'pick',modal.querySelector('.picks')))
@@ -1584,12 +1604,21 @@ function schulte(){
  play.className='schulte searching'
  const board=$('.grid'),feedback=$('.gridFeedback')
  board.style.setProperty('--n',n)
- let warning
- cleanup=()=>clearTimeout(warning)
+ let warning,elapsed=0,started=document.hidden?null:performance.now()
+ function visibility(){
+  if(document.hidden){
+   if(started!=null)elapsed+=performance.now()-started
+   started=null
+  }else if(started==null)started=performance.now()
+ }
+ document.addEventListener('visibilitychange',visibility)
+ cleanup=()=>{clearTimeout(warning);document.removeEventListener('visibilitychange',visibility)}
  const colors=['#ffc476','#94e1fa','#ff9eb3','#b8eb94','#d3b3ff','#fff29f']
  const palette=shuffled(vals.map((_,j)=>colors[j%colors.length]))
  for(const [index,v] of vals.entries()){
   const b=button(v+1,()=>{
+   if(started==null)return
+   const tapped=performance.now()
    const good=v+1===target
    gridClick(good)
    b.animate([{background:good?'#367965':'#984459'},{background:'#172640'}],280)
@@ -1603,13 +1632,12 @@ function schulte(){
    }
    b.disabled=true;target+=step
    if(target<1||target>n*n){
-    const ms=Math.round(performance.now()-start)
+    const ms=Math.round(elapsed+tapped-started)
     finish(mode+'　'+(ms/1000).toFixed(2)+' 秒　错误 '+errors+' 次',mode,{ms,errors})
    }
   },'square',board)
   if(data.rainbow)b.style.color=palette[index]
  }
- const start=performance.now()
 }
 const inkColors=['#ff5252','#479aff','#3add85','#fff342','#ff9b38','#b681ff','#ff91ce','#fff']
 const inkNames=[...'红蓝绿黄橙紫粉白']
@@ -2183,7 +2211,7 @@ function sudokuSetup(){
   if(board&&!confirm('另开新题会替换上次的棋盘和笔记，继续吗？'))return
   sudoku(newPuzzle(data.difficulty))
  },board?'soft':'primary',panel)
- panel.insertAdjacentHTML('beforeend','<small class="puzzleHint">今日练习满 5 分钟或解出一局即可完成训练。<br>退出后可继续上次的棋局。</small>')
+ panel.insertAdjacentHTML('beforeend','<small class="puzzleHint">棋局和笔记会自动保存，离开后可以继续。</small>')
 }
 function sudokuResult(record,previous){
  const panel=trainingPanel('数独完成')
@@ -2194,11 +2222,45 @@ function sudokuResult(record,previous){
  if(previous)panel.append(comparison(record,previous))
  resultActions(panel,()=>sudoku(newPuzzle(data.difficulty)),'调整难度')
 }
+function creditPractice(ms,end=new Date()){
+ const midnight=new Date(end)
+ midnight.setHours(0,0,0,0)
+ function credit(date,amount){
+  if(amount<=0)return
+  if(data.practice?.day!==date){
+   data.practiceDays??={}
+   if(data.practice?.ms)data.practiceDays[data.practice.day]=data.practice.ms
+   data.practice={day:date,ms:data.practiceDays[date]||0}
+  }
+  data.practice.ms+=amount
+ }
+ const todayMs=Math.min(ms,end-midnight)
+ credit(new Date(midnight-1).toLocaleDateString('sv-SE'),ms-todayMs)
+ credit(end.toLocaleDateString('sv-SE'),todayMs)
+}
 function sudoku(d){
  data.board=d;data.difficulty=d.level;save()
  screen(`<div class="puzzleHead">数独 <span>· ${levels[d.level]}</span></div>
  <div class="sudoku" role="group" aria-label="数独棋盘"></div>`)
  play.className='puzzle searching'
+ const bar=$('#play .bar')
+ bar.querySelector('span').remove()
+ const advance=button('先练下一项 →',()=>{
+  const target=next()
+  if(target==null||target===2){updateStatus();return}
+  cleanup();cleanup=()=>{}
+  current=target;setup()
+ },'practiceNext',bar)
+ function updateStatus(){
+  const following=daily&&data.practice?.day===day()&&data.practice.ms>=300000?next():null
+  advance.hidden=following==null
+  if(following!=null){
+   const label='先练下一项 · '+names[following]+'，保留当前棋局'
+   advance.title=label
+   advance.setAttribute('aria-label',label)
+  }
+ }
+ updateStatus()
  let idx=d.selected??d.givens.indexOf(0),note=!!d.noteMode,stamp=performance.now(),visible=!document.hidden
  function paint(){
   d.selected=idx;d.noteMode=note
@@ -2215,12 +2277,9 @@ function sudoku(d){
  function count(){
   const n=performance.now(),ms=n-stamp;stamp=n
   if(!visible||ms>10000||ms<=0)return
-  if(data.practice?.day!==day()){
-   data.practiceDays??={}
-   if(data.practice?.ms)data.practiceDays[data.practice.day]=data.practice.ms
-   data.practice={day:day(),ms:data.practiceDays[day()]||0}
-  }
-  d.ms+=ms;data.practice.ms+=ms
+  d.ms+=ms
+  creditPractice(ms)
+  updateStatus()
  }
  function write(n){
   if(d.givens[idx])return
@@ -2263,7 +2322,7 @@ function sudoku(d){
   if(/^[1-9]$/.test(e.key))write(+e.key)
   if(['Backspace','Delete'].includes(e.key)){e.preventDefault();write(0)}
  }
- function vis(){count();visible=!document.hidden;save()}
+ function vis(){count();visible=!document.hidden;updateStatus();save()}
  function flush(){count();save()}
  addEventListener('keydown',keypress);document.addEventListener('visibilitychange',vis);addEventListener('pagehide',flush)
  const timer=setInterval(()=>{if(visible)flush()},2000)

@@ -382,3 +382,11 @@ dialog:has(.growth){width:min(890px,96vw);max-height:93svh;padding:24px clamp(10
  #growthList{margin-bottom:12px}
  dialog:has(.growth){scrollbar-gutter:auto}
 }
+
+/* Keep the optional shortcut away from the puzzle and its controls. */
+.puzzle .practiceNext{min-height:40px;padding:0 4px;font-size:13px;font-weight:400;color:#939fb9}
+.puzzle .practiceNext:is(:hover,:focus-visible){color:#e4e6f7}
+@media(max-height:540px) and (orientation:landscape){
+ .puzzle.searching .bar{left:58%;right:2%}
+ .puzzle.searching .puzzleHead{height:46px;display:flex;align-items:center;justify-content:center;gap:6px}
+}
