@@ -105,7 +105,9 @@ async function exercise(){
   for(current=0;current<5;current++){
    setup()
    const b=$('.ruleSpeaker'),rect=b.getBoundingClientRect()
-   check(guideAudio&&b.title==='停止讲解'&&rect.width===44&&rect.height===44&&rect.bottom<=$('.gridPanel h2').getBoundingClientRect().top,'first guide and placement '+current)
+   const tools=$('.bar .helpTools').getBoundingClientRect()
+   check(guideAudio&&b.textContent==='停止讲解'&&rect.width>=44&&rect.height>=44,'first guide '+current)
+   check(tools.left>=$('#back').getBoundingClientRect().right&&tools.right<=innerWidth&&tools.bottom<=$('.gridPanel').getBoundingClientRect().top,'help layout '+current)
    const playing=narration
    check(playing.text===guideText[current]&&playing.lang==='zh-CN','guide text and language')
    b.click()
@@ -114,6 +116,16 @@ async function exercise(){
    playing.onend()
    check(guideAudio&&narration!==playing,'replay protected from stale callbacks')
    narration.onend()
+   check(b.textContent==='再听一遍','replay label')
+   b.click()
+   const beforeHelp=JSON.stringify(data)
+   $('.whyButton').click()
+   check(modal.open&&!guideAudio&&narration.stopped&&$('.why .tag').textContent===principles[current].topic,'open principle and stop speech')
+   $('.why summary').click()
+   check($('.why details').open&&all('.why a').length>=2&&all('.why a').every(a=>a.protocol==='https:'&&a.target==='_blank'),'research sources')
+   check(modal.scrollWidth<=modal.clientWidth+1,'principle fits viewport')
+   $('#modal .close').click()
+   check(!modal.open&&JSON.stringify(data)===beforeHelp&&b.isConnected,'dismiss without resetting choices')
    setup()
    check(!guideAudio&&JSON.parse(localStorage.getItem(key)).guided[current],'remember guide '+current)
   }
@@ -311,6 +323,11 @@ async function exercise(){
   $('.soundCheck+.soft').click()
   oldGuide.onerror()
   check(!guideAudio&&pending.text==='3'&&$('.soundCheck+.soft').disabled,'preview interrupts guide')
+  const oldDemo=pending
+  $('.whyButton').click()
+  oldDemo.onend()
+  check(modal.open&&!$('.soundCheck+.soft').disabled&&pending===oldDemo,'reading principle cancels digit demo')
+  $('#modal .close').click()
   const random=Math.random
   Math.random=()=>.9999
   $('#play .primary').click()

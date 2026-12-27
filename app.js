@@ -54,7 +54,7 @@ function button(text,fn,c='soft',container=play){
 }
 function row(parent=play){let r=document.createElement('div');r.className='row';parent.append(r);return r}
 function show(title,body){
- modal.innerHTML='<button class="close" aria-label="关闭">×</button><h2>'+title+'</h2>'+body
+ modal.innerHTML='<button class="close" aria-label="关闭">×</button><h2 id="dialogTitle">'+title+'</h2>'+body
  modal.querySelector('.close').onclick=()=>modal.close()
  modal.showModal()
 }
@@ -467,17 +467,88 @@ function stopGuide(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopGuide()})
 addEventListener('pagehide',stopGuide)
+const principles=[
+ {
+  topic:'视觉搜索 · 持续注意',
+  question:'为什么点过的数字还留着？',
+  example:'正序时，找到 7 后要记住下一个目标是 8。刚点过的 7 还在原位，你得从 25 个数字里把 8 挑出来。这样即使快找完了，你仍需要从其他数字中辨认目标。',
+  study:'研究者记录了儿童和成人做舒尔特表时的脑电活动。任务涉及视觉搜索和记住目标，研究没有检验长期练习能否改善日常专注力。',
+  tip:'同一顺序、同一配色下，留意零失误时能否更快找完。',
+  sources:[['儿童与成人完成舒尔特表时的脑电研究','https://pubmed.ncbi.nlm.nih.gov/34577225/']]
+ },
+ {
+  topic:'颜色判断 · 抑制干扰',
+  question:'看到蓝色的“红”，为什么容易答错？',
+  example:'你可能还没来得及判断颜色，就已经在心里读出了“红”。这时要按住先读字的冲动，把注意力放到文字的颜色上。',
+  study:'三项实验发现，年轻组和年长组练习后，在色词任务中受到的干扰都减小了。脑序只呈现冲突题，单凭分数无法分离读字干扰和操作熟练度。',
+  tip:'分别看点击和语音成绩。答得更多时，正确率有没有保持住？',
+  sources:[['练习对色词干扰的影响','https://pubmed.ncbi.nlm.nih.gov/8151280/'],['色词冲突与注意选择综述','https://pubmed.ncbi.nlm.nih.gov/34389901/']]
+ },
+ {
+  topic:'逻辑推理 · 条件排除',
+  question:'一个空格，为什么要看三个地方？',
+  example:'假设这一行还缺 2 和 7，而这一列已经有 7，就只剩 2 可以填。再看小九宫格，检查这个答案是否满足全部条件。',
+  study:'一项纸笔数独实验用近红外设备记录了解题时前额叶的活动。它描述了解题过程，无法据此判断长期练习能否提高一般推理能力。',
+  tip:'试试能否说清每一步排除了什么。比较时间时，选同一难度的不同题目。',
+  sources:[['数独解题过程中的前额叶活动','https://pmc.ncbi.nlm.nih.gov/articles/PMC7718610/']]
+ },
+ {
+  topic:'听觉记忆 · 顺序重组',
+  question:'为什么要倒着输入？',
+  example:'听到 3、8、1、6，要先保留这四个数字，再从末尾开始取出，输入 6、1、8、3。记住数字和排对顺序，两步都要做。',
+  study:'一项 80 人的研究比较了听数字和看数字后倒序回忆的表现，结果会随呈现方式变化。这里练的是听后倒序，不能用它概括全部记忆能力。',
+  tip:'把相同位数的题放在一起，看看第一次听完就答对的比例。重听可以帮你练习。',
+  sources:[['听觉与视觉数字顺背、倒背实验','https://pubmed.ncbi.nlm.nih.gov/8823876/'],['工作记忆练习与策略学习','https://pmc.ncbi.nlm.nih.gov/articles/PMC6591133/']]
+ },
+ {
+  topic:'筛选信息 · 切换规则',
+  question:'为什么有时看数字，有时看动作？',
+  example:'即使 8 写得比 3 小，也要先点 8。下一题如果“变大”两个字正在缩小，就得放下上一题的规则，跟着实际动作选“变小”。',
+  study:'数字比较实验发现，字体大小会干扰数值判断。任务切换研究也发现，换规则后往往需要更多反应时间。这些研究没有直接测试脑序的两种混合玩法。',
+  tip:'把数字排序和动作判断分开看。排序要连续点四次，不能直接和一次动作选择比速度。',
+  sources:[['数字大小与字体大小的干扰实验','https://link.springer.com/article/10.3758/s13421-017-0703-6'],['任务切换研究综述','https://pubmed.ncbi.nlm.nih.gov/12639695/']]
+ },
+]
+function showPrinciple(i){
+ const {topic,question,example,study,tip,sources}=principles[i]
+ const links=sources.concat([['脑力训练效果的证据综述','https://pubmed.ncbi.nlm.nih.gov/27697851/']])
+ show($('.gridPanel h2').textContent,`<article class="why">
+  <div class="tag">${topic}</div>
+  <h3>${question}</h3><p>${example}</p>
+  <h3>研究发现了什么？</h3><p>${study}</p>
+  <h3>练习时可以观察</h3><p>${tip}</p>
+  <details><summary>查看研究来源</summary>
+   ${links.map(([title,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${title} ↗</a>`).join('')}
+   <small>这些论文研究的是相关任务，未直接验证脑序的训练效果。</small>
+  </details>
+ </article>`)
+ modal.scrollTop=0
+}
 function attachGuide(){
  const i=current,panel=$('.gridPanel')
- const speaker=button('',()=>guideAudio?stopGuide():listen(),'ruleSpeaker',panel)
+ const tools=document.createElement('div')
+ tools.className='helpTools'
+ play.querySelector('.bar span').replaceWith(tools)
+ const speaker=button('',()=>guideAudio?stopGuide():listen(),'ruleSpeaker',tools)
  speaker.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.3 9.3 0 0 1 0 13"/></svg>'
+ const label=document.createTextNode('')
+ speaker.append(label)
+ tools.append(document.createElement('i'))
+ const book=button('',()=>{
+  stopGuide()
+  stopDemo()
+  showPrinciple(i)
+ },'whyButton',tools)
+ book.setAttribute('aria-haspopup','dialog')
+ book.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>为什么这样练？'
+ let completed=false
  function state(active){
-  speaker.title=active?'停止讲解':'听玩法'
+  label.textContent=speaker.title=active?'停止讲解':completed?'再听一遍':'听玩法'
   speaker.setAttribute('aria-label',speaker.title)
   speaker.classList.toggle('speaking',active)
   speaker.classList.toggle('pulse',active&&!data.less)
  }
- function listen(){
+ function stopDemo(){
   const demo=panel.querySelector('.soundCheck+.soft:disabled')
   if(demo){
    cleanup()
@@ -485,6 +556,9 @@ function attachGuide(){
    demo.textContent='试听 3 8 1 6'
    panel.querySelector('.soundCheck').textContent='请打开声音，试听示例数字。'
   }
+ }
+ function listen(){
+  stopDemo()
   const synth=window.speechSynthesis
   if(!synth||!window.SpeechSynthesisUtterance){
    notify('当前浏览器不支持语音讲解，请查看页面上的玩法说明。')
@@ -513,6 +587,7 @@ function attachGuide(){
   }
   speech.onend=()=>{
    if(active!==guideAudio)return
+   completed=true
    guideAudio=null
    active.reset()
   }

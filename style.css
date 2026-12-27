@@ -275,7 +275,6 @@ dialog:has(.growth) h2{margin:0}
  #play.puzzle.searching{--side:min(52vw,94svh);display:grid;grid-template-columns:var(--side) 39vw;grid-template-rows:1fr auto auto 1fr;padding:0;align-content:center;gap:6px 3vw}
  #play.puzzle[hidden]{display:none}
  .puzzle .sudoku{grid-row:1/5;grid-column:1}
- .puzzle .bar{top:0;left:59%;right:auto}
  .puzzle .bar span{display:none}
  .puzzle .puzzleHead{align-self:end}
  .puzzle .pad{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
@@ -399,11 +398,36 @@ dialog:has(.growth){width:min(890px,96vw);max-height:93svh;padding:24px clamp(10
  .puzzle.searching .puzzleHead{height:46px;display:flex;align-items:center;justify-content:center;gap:6px}
 }
 
-/* Play rules on demand without moving the title or example. */
-.gridPanel{position:relative}
-.gridPanel .ruleSpeaker{position:absolute;right:14px;top:16px;width:44px;height:44px;display:grid;place-items:center;color:#ffdb9a;border-radius:50%}
-.ruleSpeaker:is(:hover,:focus-visible,.speaking){color:#fff1cd;background:#ffd89d12}
 .ruleSpeaker.pulse path:last-child{animation:guideWave 1.15s ease-in-out infinite alternate}
 @keyframes guideWave{to{opacity:.2}}
 @media(prefers-reduced-motion:reduce){.ruleSpeaker.pulse path:last-child{animation:none}}
-@media(max-width:900px),(max-aspect-ratio:6/5){.gridPanel .ruleSpeaker{top:12px}}
+
+/* Preparation screen controls and research notes */
+.helpTools{display:flex;align-items:center;gap:0;color:#ffe1ad;font:500 16px/1.4 system-ui;letter-spacing:.04em}
+.helpTools button{display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:9px;min-height:44px;padding:0 18px;letter-spacing:.04em}
+.helpTools button:hover,.helpTools button:focus-visible,.helpTools button.speaking{color:#fff4dc;background:#ffcd7917}
+.helpTools svg{width:20px;height:20px}
+.helpTools i{height:17px;width:1px;background:#efd2a05c}
+.bar .helpTools{border:1px solid #f8cd864d;border-radius:3px;background:#0b142adb;backdrop-filter:blur(10px);box-shadow:0 4px 18px #050a172b}
+dialog:has(.why){text-align:left;padding:28px;width:min(490px,94vw);background:linear-gradient(140deg,#1b2948,#0b152e)}
+dialog:has(.why) h2{padding-right:28px;font-size:24px;margin:0 0 10px}
+.why h3{font-size:16px;color:#ffdb9a;margin:18px 0 5px}
+.why p{line-height:1.8;margin:0;color:#e1e9fc}
+.why .tag{color:#ffdb9a;font-size:14px}
+.why details{margin-top:18px;border-top:1px solid #eed9b438;padding-top:14px;font-size:14px}
+.why summary{cursor:pointer;color:#ffdb9a}
+.why a{display:block;color:#c8dcff;margin:9px 0}
+.why small{color:#b7c6e1}
+dialog:has(.why) .close{top:12px;right:12px;width:38px;height:38px}
+@media(max-width:600px){
+ .bar .helpTools button{font-size:14px;gap:4px;padding:0 8px}
+ .helpTools svg{width:17px}
+ .lounge .bar #back{font-size:14px;white-space:nowrap}
+ .lounge:has(.helpTools) .bar{top:7px;left:3%;right:3%}
+}
+@media(max-width:370px){.bar .helpTools button{padding:0 4px;font-size:13px}}
+@media(max-width:340px){
+ .lounge .bar #back{font-size:13px}
+ .bar .helpTools button{gap:3px;padding:0 3px;letter-spacing:0}
+ dialog:has(.why){padding:24px 16px}
+}
