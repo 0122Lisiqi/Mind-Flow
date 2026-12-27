@@ -66,9 +66,16 @@ The interface and audio instructions are in Simplified Chinese.
 2. **Choose a goal.** Select **开始训练** (Start) to follow today’s plan or **调整目标** (Adjust goals) to choose a focus. The setup screen offers spoken instructions.
 3. **Pick a question for next time.** For example, “Can I make fewer mistakes at the same pace?” Open **训练雷达图** (Training radar) at the top right of the home screen to review your results. Use **预览示例** (Preview) to explore sample data without changing your own records.
 
-| Home · Choose today’s practice | Training radar · Compare results with sample data |
-| :---: | :---: |
-| ![The home screen with a daily plan and free practice](docs/images/home.jpg) | ![Sample chart showing recent performance alongside a personal baseline](docs/images/growth.jpg) |
+<table>
+  <tr>
+    <th width="50%">Home · Choose today’s practice</th>
+    <th width="50%">Training radar · Compare results with sample data</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/daily-plan.jpg" width="100%" alt="The home screen with a daily plan and free practice"></td>
+    <td width="50%"><img src="docs/images/growth.jpg" width="100%" alt="Sample chart showing recent performance alongside a personal baseline"></td>
+  </tr>
+</table>
 
 **Saves and speech**　Your records stay in the current browser and do not sync across devices. Keep using the same browser profile and file path. Clearing browser data may erase your history. Listening exercises require Chinese text-to-speech. You can tap to answer Stroop questions. If you choose voice input, your browser may send audio to an online recognition service. Mind Flow does not store recordings.
 
