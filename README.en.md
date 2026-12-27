@@ -1,0 +1,83 @@
+<div align="center">
+
+<img src="docs/images/mark.svg" width="72" alt="Mind Flow">
+
+# Mind Flow · 脑序
+
+**A few quiet minutes to put your thoughts in order.**
+
+[简体中文](README.md) · **English**　｜　[Download Mind Flow](https://github.com/0122Lisiqi/Mind-Flow/raw/refs/heads/main/dist/脑序-Mind-Flow.html) · [Get started](#get-started)
+
+</div>
+
+**Mind Flow is a personal brain practice tool that runs in your browser.** It puts together a short daily plan for practicing attention, memory, reaction speed, reasoning, and the ability to resist distractions. Follow the plan or pick a single exercise, then come back to see how your performance has changed.
+
+## Why we built Mind Flow
+
+Think of the few minutes between meetings or while you wait for a bus. You pick up your phone, answer a few messages, and skim the headlines. In that short break, your attention has already moved from one subject to the next several times.
+
+We wanted to offer another way to spend those minutes. **Pick one question and give yourself time to think it through.** Which information matters here? How much of what you just heard can you recall? Can you trust your first impulse?
+
+The second character in 脑序, 序, means *order*. That idea shapes each session. You start with a clear goal and finish with a result you can understand. One exercise is enough to get started.
+
+## What you can do with Mind Flow
+
+### Turn a vague intention into a plan for today
+
+The first time you open Mind Flow, three exercises are ready to go. The mix rotates daily. If you’d like to focus on memory and reasoning, choose those two goals and you’ll get reverse digit span and Sudoku. Mind Flow remembers your choices for next time.
+
+Only have time for one exercise over lunch? Starting it from free practice still counts toward your plan. If you leave a Sudoku unfinished, your board and pencil marks will be waiting for you.
+
+### Notice where mistakes creep in
+
+You can know the answer and still get pulled toward the most obvious cue. When the word “red” appears in blue ink, you may find yourself reading the word before you notice the color. Naming the ink means catching that conflict and bringing your attention back to the relevant detail.
+
+Mind Flow gives you a way to revisit that moment. **Change one thing and see what happens.** If you tend to rush, pause briefly before each answer next time. How does that affect your accuracy? How many questions do you get through? Each exercise includes a short explanation of what to watch for and links to the research behind the task.
+
+### See changes a personal best can miss
+
+Last week, you often needed a second listen to recall five digits in reverse. This week, you get most of them right on the first try. Your longest sequence might still be the same. Mind Flow tracks first-try accuracy separately for each sequence length so you can see that change at the same difficulty.
+
+The calendar shows when you practiced. Your history keeps individual results. Once you have enough comparable sessions, the radar chart shows recent performance alongside your own starting point. Missing data leaves a gap. Select a dimension to inspect the numbers behind it.
+
+> **What do these changes tell you?** [A review of brain training research](https://pubmed.ncbi.nlm.nih.gov/27697851/) found the strongest evidence for improvement on the tasks people practiced. Evidence that these gains carry over to everyday work or study remains limited. Mind Flow itself has not undergone an efficacy study. The chart describes performance on these exercises and cannot measure general cognitive ability.
+
+## Get started
+
+The interface and audio instructions are in Simplified Chinese.
+
+1. **Open Mind Flow.** [Download the standalone HTML file](https://github.com/0122Lisiqi/Mind-Flow/raw/refs/heads/main/dist/脑序-Mind-Flow.html), keep it in a permanent folder, and open it in a desktop browser. No account or installation is required.
+2. **Choose a goal.** Select **开始训练** (Start) to follow today’s plan or **调整目标** (Adjust goals) to choose a focus. The setup screen offers spoken instructions.
+3. **Pick a question for next time.** For example, “Can I make fewer mistakes at the same pace?” Open **训练雷达图** (Training radar) at the top right of the home screen to review your results. Use **预览示例** (Preview) to explore sample data without changing your own records.
+
+| Home · Choose today’s practice | Training radar · Compare results with sample data |
+| :---: | :---: |
+| ![The home screen with a daily plan and free practice](docs/images/home.jpg) | ![Sample chart showing recent performance alongside a personal baseline](docs/images/growth.jpg) |
+
+**Saves and speech**　Your records stay in the current browser and do not sync across devices. Keep using the same browser profile and file path. Clearing browser data may erase your history. Listening exercises require Chinese text-to-speech. You can tap to answer Stroop questions. If you choose voice input, your browser may send audio to an online recognition service. Mind Flow does not store recordings.
+
+<details>
+<summary>Development, testing, and project documentation</summary>
+
+## Local development
+
+Mind Flow uses plain HTML, CSS, and JavaScript. Open [index.html](index.html) to run the source directly, or use the [standalone build](dist/脑序-Mind-Flow.html) to play.
+
+```sh
+git clone https://github.com/0122Lisiqi/Mind-Flow.git
+cd Mind-Flow
+node build.mjs
+```
+
+The build script inlines styles, scripts, and images into `dist/脑序-Mind-Flow.html`. Regression tests require Node.js and Chrome. Set `CHROME_BIN` to the browser executable if it is outside the default location.
+
+```sh
+node tests/growth.mjs           # Standalone build
+node tests/growth.mjs --source  # Source files
+```
+
+Tests use temporary browser profiles at viewport widths of 390, 768, 1280, and 1440 pixels. Speech events are simulated. Check pronunciation, recognition, and touch controls on the intended devices.
+
+Further reading in Chinese · [Product requirements](docs/PRD/PRD.md) · [Game modules and build](docs/游戏模块与构建.md) · [Research and rules](docs/训练原理与规则核查.md) · [Progress tracking](docs/个人成长体系调研与修订建议.md)
+
+</details>
