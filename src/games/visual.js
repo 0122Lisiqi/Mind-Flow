@@ -131,5 +131,5 @@ function createVisualGame({
   load()
  }
 
- return {name,css:'vision',guide,principle,setup:visualSetup,start:visual,result:visualResult}
+ return {name,css:'vision',guide,guideClip:'assets/voice/zh-CN/visual.mp3',principle,setup:visualSetup,start:visual,result:visualResult}
 }

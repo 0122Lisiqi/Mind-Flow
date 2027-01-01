@@ -40,10 +40,23 @@ stage.less(data.less)
 const sequence=n=>Array.from({length:n},(_,i)=>i)
 function shuffled(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
 
+const digitClips=[
+ 'assets/voice/zh-CN/digits/0.mp3',
+ 'assets/voice/zh-CN/digits/1.mp3',
+ 'assets/voice/zh-CN/digits/2.mp3',
+ 'assets/voice/zh-CN/digits/3.mp3',
+ 'assets/voice/zh-CN/digits/4.mp3',
+ 'assets/voice/zh-CN/digits/5.mp3',
+ 'assets/voice/zh-CN/digits/6.mp3',
+ 'assets/voice/zh-CN/digits/7.mp3',
+ 'assets/voice/zh-CN/digits/8.mp3',
+ 'assets/voice/zh-CN/digits/9.mp3',
+]
+
 // Game positions are persisted in history, daily plans and guide preferences.
 const gameServices={
  $,play,data,button,row,screen,trainingPanel,resultActions,comparison,finish,
- sequence,shuffled,save,day,icon,clickTone,modeLabel,stopGuide,
+ sequence,shuffled,save,day,icon,clickTone,modeLabel,stopGuide,digitClips,
  onCleanup(fn){cleanup=fn},
  next,isDaily:()=>daily,gameName:i=>names[i],goToGame
 }
@@ -472,7 +485,6 @@ function stopGuide(){
  const active=guideAudio
  guideAudio=null
  active.reset()
- window.speechSynthesis?.cancel()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopGuide()})
 addEventListener('pagehide',stopGuide)
@@ -517,40 +529,28 @@ function attachGuide(stopDemo=()=>{}){
  }
  function listen(){
   stopDemo()
-  const synth=window.speechSynthesis
-  if(!synth||!window.SpeechSynthesisUtterance){
-   notify('当前浏览器不支持语音讲解，请查看页面上的玩法说明。')
-   return
-  }
-  const speech=new SpeechSynthesisUtterance(games[i].guide)
-  speech.lang='zh-CN'
-  speech.rate=.95
-  const voices=synth.getVoices?.().filter(v=>/^zh[-_](CN|Hans)/i.test(v.lang))||[]
-  const local=voices.filter(v=>v.localService)
-  const preferred=local.find(v=>/Tingting|婷婷|Xiaoxiao|晓晓/i.test(v.name))||local.find(v=>v.default)
-  if(preferred)speech.voice=preferred
-  else if(local.length===1)speech.voice=local[0]
+  const audio=new Audio(games[i].guideClip)
   state(true)
-  const active=guideAudio={reset(){clearTimeout(watch);state(false)}}
+  const active=guideAudio={reset(){clearTimeout(watch);audio.pause();state(false)}}
   const watch=setTimeout(failed,30000)
   function failed(){
    if(active!==guideAudio)return
    stopGuide()
-   notify('讲解未能播放，请检查设备中文语音后再试。')
+   notify('讲解未能播放，请检查声音设置后重试。')
   }
-  speech.onstart=()=>{
+  audio.onplaying=()=>{
    if(active!==guideAudio||data.guided[i])return
    data.guided[i]=true
    save()
   }
-  speech.onend=()=>{
+  audio.onended=()=>{
    if(active!==guideAudio)return
    completed=true
    guideAudio=null
    active.reset()
   }
-  speech.onerror=failed
-  try{synth.speak(speech)}catch{failed()}
+  audio.onerror=failed
+  audio.play().catch(failed)
  }
  state(false)
  if(data.autoGuide&&!data.guided[i]&&!document.hidden)listen()

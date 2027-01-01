@@ -136,5 +136,5 @@ function createSchulteGame({
   }
  }
 
- return {name,css:'schulte',guide,principle,setup:gridSetup,start:schulte,result:gridResult,gridLabel,gridClick}
+ return {name,css:'schulte',guide,guideClip:'assets/voice/zh-CN/schulte.mp3',principle,setup:gridSetup,start:schulte,result:gridResult,gridLabel,gridClick}
 }

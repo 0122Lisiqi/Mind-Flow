@@ -285,5 +285,5 @@ function createSudokuGame({
   paint()
  }
 
- return {name,css:'puzzle',guide,principle,setup:sudokuSetup,start:sudoku,result:sudokuResult,patterns,solveLogic,newPuzzle,creditPractice}
+ return {name,css:'puzzle',guide,guideClip:'assets/voice/zh-CN/sudoku.mp3',principle,setup:sudokuSetup,start:sudoku,result:sudokuResult,patterns,solveLogic,newPuzzle,creditPractice}
 }

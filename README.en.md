@@ -81,7 +81,7 @@ The interface and audio instructions are in Simplified Chinese.
   </tr>
 </table>
 
-**Saves and speech**　Your records stay in the current browser and do not sync across devices. Keep using the same browser profile and file path. Clearing browser data may erase your history. Listening exercises require Chinese text-to-speech. You can tap to answer Stroop questions. If you choose voice input, your browser may send audio to an online recognition service. Mind Flow does not store recordings.
+**Saves and speech**　Your records stay in the current browser and do not sync across devices. Keep using the same browser profile and file path. Clearing browser data may erase your history. Game instructions and listening exercises use prerecorded Mandarin audio. The single-file download includes all recordings for offline playback. You can tap to answer Stroop questions. If you choose voice input, your browser may send audio to an online recognition service. Mind Flow does not store recordings.
 
 <details>
 <summary>Development, testing, and project documentation</summary>

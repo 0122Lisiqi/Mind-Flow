@@ -2,7 +2,7 @@
 
 function createAuditoryGame({
  $,play,button,screen,trainingPanel,resultActions,comparison,finish,
- sequence,shuffled,onCleanup,data,icon,stopGuide
+ sequence,shuffled,onCleanup,data,icon,stopGuide,digitClips
 }){
  const name='听觉训练'
  const guide='仔细听接下来的一串数字，然后倒过来输入。比如听到三、八、一、六，就输入六、一、八、三。'
@@ -17,39 +17,35 @@ function createAuditoryGame({
 
  // Only the active digit may advance the sequence, even after cancellation or a timeout.
  function digitReader(){
-  let token=0,timer
+  let token=0,timer,clip
   function stop(){
    token++
    clearTimeout(timer)
-   window.speechSynthesis?.cancel()
+   clip?.pause()
+   clip=null
   }
   function read(text,done){
    stop()
-   const audio=window.speechSynthesis
-   if(!audio||!window.SpeechSynthesisUtterance)return done('浏览器不支持语音播报，请换用 Chrome。')
    let index=0
    function speak(){
     const id=++token
     function fail(){
      if(id!==token)return
      stop()
-     done('播报中断，请检查设备的中文语音后重试。')
+     done('播报中断，请检查声音设置后重试。')
     }
-    try{
-     const u=new SpeechSynthesisUtterance(text[index])
-     u.lang='zh-CN'
-     u.rate=.95
-     u.onend=()=>{
-      if(id!==token)return
-      token++
-      clearTimeout(timer)
-      if(++index===text.length)return done()
-      timer=setTimeout(speak,350)
-     }
-     u.onerror=fail
-     timer=setTimeout(fail,6000)
-     audio.speak(u)
-    }catch{fail()}
+    clip=new Audio(digitClips[text[index]])
+    clip.onended=()=>{
+     if(id!==token)return
+     token++
+     clearTimeout(timer)
+     clip=null
+     if(++index===text.length)return done()
+     timer=setTimeout(speak,350)
+    }
+    clip.onerror=fail
+    timer=setTimeout(fail,6000)
+    clip.play().catch(fail)
    }
    speak()
   }
@@ -189,5 +185,5 @@ function createAuditoryGame({
   nextQ()
  }
 
- return {name,css:'ear',guide,principle,setup:auditorySetup,start:auditory,result:auditoryResult}
+ return {name,css:'ear',guide,guideClip:'assets/voice/zh-CN/auditory.mp3',principle,setup:auditorySetup,start:auditory,result:auditoryResult}
 }

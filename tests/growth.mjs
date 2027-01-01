@@ -91,22 +91,24 @@ async function exercise(){
   play.hidden=false
   // Guide state is scoped to each game and must never mark a training run.
   const historySize=data.history.length
-  const nativeSpeech=window.SpeechSynthesisUtterance
+  const nativeAudio=window.Audio
   let narration
-  Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
-   speak(u){narration=u;u.onstart()},
-   cancel(){if(narration)narration.stopped=true}
-  }})
-  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+  const player={play(u){narration=u;u.onplaying()}}
+  window.Audio=class{
+   constructor(src){this.src=src}
+   play(){player.play(this);return Promise.resolve()}
+   pause(){this.stopped=true}
+  }
+  check(new Set([...digitClips,...games.map(g=>g.guideClip)]).size===15,'distinct voice clips')
   data.autoGuide=false
   setup()
   check(!guideAudio,'guide opt-out')
   data.autoGuide=true
-  const readGuide=window.speechSynthesis.speak
-  window.speechSynthesis.speak=u=>u.onerror()
+  const readGuide=player.play
+  player.play=u=>u.onerror()
   setup()
   check(!guideAudio&&!data.guided[0]&&$('.ruleSpeaker').title==='听玩法','failed playback can retry')
-  window.speechSynthesis.speak=readGuide
+  player.play=readGuide
   for(current=0;current<5;current++){
    setup()
    const b=$('.ruleSpeaker'),rect=b.getBoundingClientRect()
@@ -114,13 +116,13 @@ async function exercise(){
    check(guideAudio&&b.textContent==='停止讲解'&&rect.width>=44&&rect.height>=44,'first guide '+current)
    check(tools.left>=$('#back').getBoundingClientRect().right&&tools.right<=innerWidth&&tools.bottom<=$('.gridPanel').getBoundingClientRect().top,'help layout '+current)
    const playing=narration
-   check(playing.text===games[current].guide&&playing.lang==='zh-CN','guide text and language')
+   check(playing.src===games[current].guideClip,'guide clip')
    b.click()
    check(!guideAudio&&playing.stopped&&b.title==='听玩法','stop guide')
    b.click()
-   playing.onend()
+   playing.onended()
    check(guideAudio&&narration!==playing,'replay protected from stale callbacks')
-   narration.onend()
+   narration.onended()
    check(b.textContent==='再听一遍','replay label')
    b.click()
    const beforeHelp=JSON.stringify(data)
@@ -137,8 +139,8 @@ async function exercise(){
   check(data.history.length===historySize,'guides do not score')
   current=0
   cleanup()
-  delete window.speechSynthesis
-  window.SpeechSynthesisUtterance=nativeSpeech
+  const testAudio=window.Audio
+  window.Audio=nativeAudio
   data.history=[{day:day(),i:0,result:'5×5 正序单色　旧成绩'}]
   // Render the two click sounds without playing through the test device.
   const renderTap=async correct=>{
@@ -302,10 +304,13 @@ async function exercise(){
   let spoken=[]
   const timeout=window.setTimeout
   window.setTimeout=(f,n)=>n===350?f():0
-  Object.defineProperty(window,'speechSynthesis',{value:{cancel(){spoken=[]},speak(u){spoken.push(u.text);u.onend()}}})
-  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
-  const synth=window.speechSynthesis,normal=synth.speak
+  window.Audio=testAudio
+  const normal=player.play=u=>{
+   spoken.push(String(digitClips.indexOf(u.src)))
+   u.onended()
+  }
   const press=key=>window.dispatchEvent(new KeyboardEvent('keydown',{key}))
+  const startDigits=()=>{spoken=[];$('#play .primary').click()}
   const typeAnswer=()=>[...spoken].reverse().forEach(press)
   setup()
   const sampleDigits=el=>{
@@ -318,33 +323,33 @@ async function exercise(){
   $('.soundCheck+.soft').click()
   check(spoken.join('')==='3816','preview playback')
   let pending
-  synth.speak=u=>{pending=u}
+  player.play=u=>{pending=u}
   $('.soundCheck+.soft').click()
   const interrupted=pending
   $('.ruleSpeaker').click()
-  interrupted.onend()
-  check(guideAudio&&pending.text===games[3].guide&&!$('.soundCheck+.soft').disabled,'guide interrupts preview')
+  interrupted.onended()
+  check(guideAudio&&pending.src===games[3].guideClip&&!$('.soundCheck+.soft').disabled,'guide interrupts preview')
   const oldGuide=pending
   $('.soundCheck+.soft').click()
   oldGuide.onerror()
-  check(!guideAudio&&pending.text==='3'&&$('.soundCheck+.soft').disabled,'preview interrupts guide')
+  check(!guideAudio&&pending.src===digitClips[3]&&$('.soundCheck+.soft').disabled,'preview interrupts guide')
   const oldDemo=pending
   $('.whyButton').click()
-  oldDemo.onend()
+  oldDemo.onended()
   check(modal.open&&!$('.soundCheck+.soft').disabled&&pending===oldDemo,'reading principle cancels digit demo')
   $('#modal .close').click()
   const random=Math.random
   Math.random=()=>.9999
-  $('#play .primary').click()
+  startDigits()
   Math.random=random
   press('5')
   check(!$('#digits').textContent&&$('.earKey').disabled,'ignore early input')
   const stale=pending
   pending.onerror()
   check(!$('.earActions .soft').hidden,'retry on playback error')
-  synth.speak=normal
+  player.play=normal
   $('.earActions .soft').click()
-  stale.onend()
+  stale.onended()
   check(spoken.join('')==='3210','same sequence on retry')
   $('.earKey').click()
   press('Backspace')
@@ -352,32 +357,32 @@ async function exercise(){
   check($('#digits').textContent==='0','erase and leading zero')
   for(const n of '123')press(n)
   check($('#earPrompt').textContent==='回答正确'&&$('#audioMsg').textContent==='一次听对','free retry')
-  $('#play .primary').click()
+  startDigits()
   typeAnswer()
-  $('#play .primary').click()
+  startDigits()
   check(spoken.length===5,'level up')
   for(let i=0;i<2;i++){
    for(let j=0;j<5;j++)press('0')
    check($('#digits .miss')&&$('#audioMsg').textContent.includes([...spoken].reverse().join(' ')),'show corrections')
-   $('#play .primary').click()
+   startDigits()
   }
   check(spoken.length===4,'level down')
-  synth.speak=u=>{pending=u}
+  player.play=u=>{pending=u}
   $('.earAux').click()
   setup()
-  pending.onend()
+  pending.onended()
   check($('.soundCheck')&&!$('#digits'),'cancel playback on exit')
-  synth.speak=normal
-  $('#play .primary').click()
+  player.play=normal
+  startDigits()
   for(let i=0;i<12;i++){
    check(spoken.length===Math.min(7,4+Math.floor(Math.max(0,i-1)/2)),'adaptive length after replay')
    check($('#digits').scrollWidth<=play.clientWidth&&$('.earActions').getBoundingClientRect().bottom-play.getBoundingClientRect().top<=innerHeight,'answer layout')
-   if(i===0)all('#play button').find(b=>b.textContent==='重听').click()
+   if(i===0){spoken=[];all('#play button').find(b=>b.textContent==='重听').click()}
    for(const key of spoken.reverse())window.dispatchEvent(new KeyboardEvent('keydown',{key}))
-   $('#play .primary').click()
+   startDigits()
   }
   check($('.ear details .comparison')&&$('.ear .timeScore').textContent.includes('12'),'hearing result')
-  $('#play .primary').click()
+  startDigits()
   check(spoken.length===4,'restart at four digits')
   cleanup()
   window.setTimeout=timeout
@@ -548,11 +553,11 @@ async function exercise(){
   })]
   const count=data.history.length
   setup()
-  synth.speak=u=>u.onstart()
+  player.play=u=>u.onplaying()
   $('.ruleSpeaker').click()
   check(guideAudio,'Stroop guide playing')
   $('.gridPanel .primary').click()
-  synth.speak=normal
+  player.play=normal
   now+=5000;tick()
   check($('progress').value===60&&!$('.inkPick'),'mic waiting')
   sessions[0].onerror({error:'not-allowed'})
@@ -606,7 +611,7 @@ try{
  const html=source
   ?readFileSync('index.html','utf8').replace('<head>',()=>'<head><base href="'+pathToFileURL(process.cwd()+'/').href+'">')
   :readFileSync('dist/脑序-Mind-Flow.html','utf8')
- if(!source&&/<script[^>]+src=|<link rel="stylesheet"|assets\/[^'"]+\.png/.test(html))throw Error('Bundle still contains external files')
+ if(!source&&/<script[^>]+src=|<link rel="stylesheet"|assets\/[^'"]+\.(png|mp3)/.test(html))throw Error('Bundle still contains external files')
  writeFileSync(join(dir,'game.html'),html.replace('</body>',()=>'<script>('+exercise+')()</script></body>'))
  const chrome=process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'chromium')
  for(const width of [390,768,1280,1440]){

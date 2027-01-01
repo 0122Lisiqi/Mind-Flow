@@ -174,5 +174,5 @@ function createStroopGame({
   if(voice)listen();else clickMode()
  }
 
- return {name,css:'inkGame',guide,principle,setup:stroopSetup,start:stroop,result:stroopResult,inkNames,inkColors}
+ return {name,css:'inkGame',guide,guideClip:'assets/voice/zh-CN/stroop.mp3',principle,setup:stroopSetup,start:stroop,result:stroopResult,inkNames,inkColors}
 }
